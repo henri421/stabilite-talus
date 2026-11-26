@@ -58,16 +58,28 @@ export interface Saisie {
   xc: string;
   yc: string;
   R: string;
+  /** Coefficient de securite global exige ; vide, pas de seuil. */
+  Fmin: string;
 }
 
 export interface Calcul {
   donnees: DonneesTalus;
+  /** Seuil de F global, ou null si la saisie est vide. */
+  Fmin: number | null;
 }
 
 export type Lecture = { ok: true; calcul: Calcul } | { ok: false; message: string };
 
-/** Le resultat du noyau, avec la generation et les coefficients de chaque combinaison. */
-export type Resultat = ResultatTalus & { generation: Generation; coefficients: CombinaisonStabilite[] };
+/** Verification du F global, quand un seuil est saisi ; null sinon. */
+export interface Global {
+  F: number;
+  Fmin: number;
+  taux: number;
+  conforme: boolean;
+}
+
+/** Le resultat du noyau, avec la generation, les coefficients et le verdict global facultatif. */
+export type Resultat = ResultatTalus & { generation: Generation; coefficients: CombinaisonStabilite[]; global: Global | null };
 
 type Point = DonneesTalus['profil'][number];
 type CoucheTalus = DonneesTalus['couches'][number];
@@ -104,6 +116,7 @@ export function saisieParDefaut(): Saisie {
     xc: '5',
     yc: '18',
     R: '20',
+    Fmin: '',
   };
 }
 
@@ -179,6 +192,12 @@ export function lireSaisie(s: Saisie): Lecture {
       coteLimite = nb(s.coteLimite, r.cote);
     }
 
+    let Fmin: number | null = null;
+    if (s.Fmin.trim() !== '') {
+      Fmin = nb(s.Fmin, r.Fmin);
+      if (Fmin <= 0) throw new Refus(r.FminPositif(s.Fmin));
+    }
+
     // ANB 2022 : l'approche est DA1, quelle que soit la liste.
     const approche: Approche = s.profilNormatif === 'anb2022' ? 'DA1' : s.approche1;
 
@@ -196,7 +215,7 @@ export function lireSaisie(s: Saisie): Lecture {
       cercle,
       coteLimite,
     };
-    return { ok: true, calcul: { donnees } };
+    return { ok: true, calcul: { donnees, Fmin } };
   } catch (e) {
     if (e instanceof Refus) return { ok: false, message: e.message };
     throw e;
@@ -213,7 +232,16 @@ export function verifier(calcul: Calcul): Resultat {
     d.generation === '2e'
       ? combinaisonsStabilite2g(d.cc, profil2g())
       : combinaisonsStabilite1g(d.approche, d.profil1g ?? (d.profilNormatif === 'anb2022' ? profilAnb2022(d.risque) : profil1g()));
-  return { ...verifierTalus(d), generation: d.generation, coefficients };
+  const resultat = verifierTalus(d);
+  const global: Global | null =
+    calcul.Fmin === null
+      ? null
+      : (() => {
+          const F = resultat.caracteristique.F;
+          const taux = calcul.Fmin / F;
+          return { F, Fmin: calcul.Fmin, taux, conforme: taux <= 1 };
+        })();
+  return { ...resultat, generation: d.generation, coefficients, global };
 }
 
 /** Nombre a la francaise : virgule decimale, sans zero inutile, 12 chiffres significatifs au plus. */
@@ -346,5 +374,6 @@ export function relire(contenu: string): Saisie {
     xc: texteOu(brut.xc, d.xc),
     yc: texteOu(brut.yc, d.yc),
     R: texteOu(brut.R, d.R),
+    Fmin: texteOu(brut.Fmin, d.Fmin),
   };
 }

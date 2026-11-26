@@ -58,11 +58,20 @@ function normeDe(calcul: Calcul, r: Resultat): string {
   return calcul.donnees.profilNormatif === 'anb2022' ? NORME_1RE_ANB : NORME_1RE;
 }
 
-/** Une verification par combinaison : taux du noyau, jugee sur taux <= 1. */
+/** Une verification par combinaison, puis le F global si un seuil est saisi. */
 function verificationsDe(r: Resultat): VerificationNote[] {
   const clauses = textes().note.clauses;
   const clause = r.generation === '2e' ? clauses.generation2 : clauses.generation1;
-  return r.combinaisons.map((c) => ({ nom: phrase(c.nom), clause, taux: c.taux, ok: c.taux <= 1 }));
+  const combinaisons: VerificationNote[] = r.combinaisons.map((c) => ({
+    nom: phrase(c.nom),
+    clause,
+    taux: c.taux,
+    ok: c.taux <= 1,
+  }));
+  if (r.global === null) return combinaisons;
+  const g = r.global;
+  const global = textes().note.global;
+  return [...combinaisons, { nom: global.nom, clause: global.clause, taux: g.taux, ok: g.conforme }];
 }
 
 /** Coefficients partiels de chaque combinaison, avec leur source, en blocs de la section calculs. */

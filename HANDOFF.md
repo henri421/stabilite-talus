@@ -251,3 +251,25 @@ Hors périmètre : T4 (`stabilite-talus/src/talus.ts`), non traité. Aucune norm
 **Tests** : `_banc-local/lancer.mjs stabilite-talus` : 228 réussis, 0 échec (dont `tests\app\feuilles.test.ts` 6/6). **Typecheck** : `_banc-local/typecheck.mjs stabilite-talus` : 0 erreur (TypeScript 6.0.3).
 
 **Non commité** : Claude audite et commite.
+
+## Lot G4 — coefficient de sécurité global facultatif
+
+**Fichiers modifiés** : `app/src/form.ts`, `app/src/vue.ts`, `app/src/note.ts`, `app/src/textes.ts`, `app/index.html`, `app/en/index.html`. Aucun test, `src/`, `vite.config.ts` ni `package.json` modifié.
+
+**Décisions**
+- `Saisie.Fmin: string` (défaut `''`), relu par `texteOu` ; `Calcul.Fmin: number | null` (`''` → null, sinon `nb`, refus si ≤ 0). Messages de refus ajoutés en FR et EN (`refus.Fmin`, `refus.FminPositif`).
+- `Resultat.global` calculé dans `verifier()` à partir de `caracteristique.F` : `{ F, Fmin, taux: Fmin / F, conforme: taux <= 1 }`, ou null sans seuil. Le noyau `src/` n'est pas touché.
+- Carte caractéristique : sans seuil, balisage inchangé ; avec seuil, classe `depasse` selon le taux, texte `F = … ≥ Fmin = …` puis jauge et taux. Le plan écrivait `>=` ; j'ai mis `≥`, conforme à la typographie du reste de l'interface et à la clause `F ≥ Fmin`.
+- Le texte du seuil est placé **avant** la jauge : le test extrait la carte avec `[\s\S]*?</div>`, qui s'arrête au premier `</div>` interne (celui de la jauge) ; sans cela, `expect(c).toContain('1,5')` ne verrait pas le seuil.
+- Note : une vérification supplémentaire en dernier si `global` non null, avec `nom`/`clause` dans `textes().note.global` (FR « Coefficient de sécurité global (méthode classique) », EN « Global safety factor (classical method) »).
+- Pages : label + input `data-champ="Fmin"` dans le fieldset Cercle, note d'aide FR/EN ; placeholder `1,5` en FR et `1.5` en EN. Rien à changer dans `main.ts`, le liage `data-champ` est générique.
+
+**Points douteux**
+1. `npx tsc --noEmit -p .` échoue, mais **uniquement** sur `src/formules.ts` (fichier non suivi, préexistant, hors lot et non modifié) : 6 erreurs TS2305, exports `CartoucheXlsx`, `ClasseurCalcul`, `GroupeXlsx`, `LigneCalculXlsx`, `LigneDonneeXlsx`, `VerificationXlsx` absents de `aedificium-ui` installé. Aucun test ne l'importe. Le corriger ou l'exclure demanderait de toucher `src/`, `tsconfig.json` ou la dépendance, tous hors périmètre ; je ne l'ai pas fait. La sortie `tsc` ne contient aucune erreur dans les fichiers G4 ni dans `app/` ou `tests/`.
+2. Ordre du texte et de la jauge imposé par la forme du test, légèrement différent de l'ordre énoncé dans le plan (voir ci-dessus).
+3. Traduction anglaise non relue par un anglophone ; non vérifiée dans un navigateur.
+
+**Statut des tests**
+- `npx vitest run` (suite complète) : 11 fichiers, **238 réussis, 0 échec**.
+- `npx vitest run tests/app/g4-global.test.ts` : **5 réussis, 0 échec**.
+- `npx tsc --noEmit -p .` : **échec**, 6 erreurs préexistantes dans `src/formules.ts` uniquement (voir point 1) ; 0 erreur attribuable au lot G4.

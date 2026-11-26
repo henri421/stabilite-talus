@@ -62,6 +62,9 @@ const FR = {
     cercle: (champ: string) => `Cercle, ${champ}`,
     champsCercle: { xc: 'x_c', yc: 'y_c', R: 'R' },
     cote: 'Cote limite',
+    Fmin: 'Coefficient global requis',
+    FminPositif: (brut: string) =>
+      `Coefficient global requis : nombre strictement positif attendu, reçu « ${brut} »`,
     phi: (nom: string, brut: string) => `Couche ${nom}, φ'k hors de ]0 ; 90[ : reçu « ${brut} »`,
     cu: (nom: string, brut: string) => `Couche ${nom}, c_u,k doit être strictement positif : reçu « ${brut} »`,
     format: (recu: string, attendu: string) => `Format inconnu : « ${recu} » ; attendu ${attendu}`,
@@ -142,6 +145,7 @@ const FR = {
     legendeCoupe: 'Coupe du talus à l’échelle, vue gouvernante.',
     aucuneCharge: 'Aucune surcharge en bande.',
     clauses: { generation1: '§11.5.1', generation2: 'EN 1997-3 §4.6.3' },
+    global: { nom: 'Coefficient de sécurité global (méthode classique)', clause: 'F ≥ Fmin' },
     coefficients: 'Coefficients partiels',
     hypotheses: [
       'Bishop simplifié : F itéré jusqu’à une variation inférieure à 10⁻⁷, 200 itérations au plus.',
@@ -223,6 +227,8 @@ const EN: Textes = {
     cercle: (champ: string) => `Circle, ${champ}`,
     champsCercle: { xc: 'x_c', yc: 'y_c', R: 'R' },
     cote: 'Depth limit',
+    Fmin: 'Required global factor',
+    FminPositif: (brut: string) => `Required global factor: strictly positive number expected, got “${brut}”`,
     phi: (nom: string, brut: string) => `Layer ${nom}, φ'k outside ]0 ; 90[: got “${brut}”`,
     cu: (nom: string, brut: string) => `Layer ${nom}, c_u,k must be strictly positive: got “${brut}”`,
     format: (recu: string, attendu: string) => `Unknown format: “${recu}”; expected ${attendu}`,
@@ -303,6 +309,7 @@ const EN: Textes = {
     legendeCoupe: 'Slope section to scale, governing view.',
     aucuneCharge: 'No strip load.',
     clauses: { generation1: '§11.5.1', generation2: 'EN 1997-3 §4.6.3' },
+    global: { nom: 'Global safety factor (classical method)', clause: 'F ≥ Fmin' },
     coefficients: 'Partial factors',
     hypotheses: [
       'Simplified Bishop: F iterated until a change below 10⁻⁷, 200 iterations at most.',

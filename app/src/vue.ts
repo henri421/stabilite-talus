@@ -61,16 +61,31 @@ function carteCombinaison(r: Resultat, c: Combinaison): string {
   );
 }
 
-/** Carte du F caracteristique : sans jauge ni seuil, a titre indicatif. */
+/** Carte du F caracteristique : sans seuil, jauge et Fmin ; a titre indicatif. */
 function carteCaracteristique(r: Resultat): string {
   const t = textes().vue;
   const k = r.caracteristique;
-  const detail = `F = ${aff(k.F, 3)}, ${t.cercle(aff(k.cercle.xc, 2), aff(k.cercle.yc, 2), aff(k.cercle.R, 1))}`;
+  const g = r.global;
+  const cercle = t.cercle(aff(k.cercle.xc, 2), aff(k.cercle.yc, 2), aff(k.cercle.R, 1));
+  const titre =
+    `<h3>${t.caracteristique.titre} <span class="clause">${t.caracteristique.clause}</span></h3>`;
+  if (g === null) {
+    const detail = `F = ${aff(k.F, 3)}, ${cercle}`;
+    return (
+      `<div class="verdict constat" data-verification="caracteristique">` +
+      titre +
+      `<p>${ponctuer(detail)}</p>` +
+      `<p class="note">${t.caracteristique.note}</p></div>`
+    );
+  }
+  const depasse = !(g.taux <= 1);
+  const detail = `F = ${aff(g.F, 3)} ${depasse ? "&lt;" : "≥"} Fmin = ${aff(g.Fmin, 2)}, ${cercle}`;
   return (
-    `<div class="verdict constat" data-verification="caracteristique">` +
-    `<h3>${t.caracteristique.titre} <span class="clause">${t.caracteristique.clause}</span></h3>` +
+    `<div class="verdict${depasse ? ' depasse' : ''}" data-verification="caracteristique">` +
+    titre +
     `<p>${ponctuer(detail)}</p>` +
-    `<p class="note">${t.caracteristique.note}</p></div>`
+    `<div class="jauge"><i style="width:${largeur(g.taux)}%"></i></div>` +
+    `<span class="taux">${taux(g.taux)}</span></div>`
   );
 }
 
