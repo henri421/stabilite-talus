@@ -11,6 +11,13 @@ import { combinaisonsStabilite1g, combinaisonsStabilite2g, profil1g, profil2g, p
 import { profilLu1g } from './annexe';
 import type { Approche, ClasseConsequences, CombinaisonStabilite, Risque } from 'sol-ec7';
 import { verifierTalus, type DonneesTalus, type ResultatTalus } from '../../src/talus';
+import {
+  combinaisonUnite,
+  fellenius,
+  glissementPlan,
+  rechercherPlan,
+  type ResultatPlan,
+} from '../../src/plan';
 import { textes } from './textes';
 
 export type Generation = '1re' | '2e';
@@ -60,12 +67,24 @@ export interface Saisie {
   R: string;
   /** Coefficient de securite global exige ; vide, pas de seuil. */
   Fmin: string;
+  /** Glissement plan active : seuls ses deux champs sont alors lus. */
+  planActif: boolean;
+  /** Abscisse du point de depart du plan (m). */
+  planDepart: string;
+  /** Inclinaison du plan (degres) ; vide, recherche du plan critique. */
+  planBeta: string;
+  /** Cote de l'eau libre devant le talus (m) ; vide, sans eau libre. */
+  eauLibre: string;
 }
 
 export interface Calcul {
   donnees: DonneesTalus;
   /** Seuil de F global, ou null si la saisie est vide. */
   Fmin: number | null;
+  /** Plan impose ou recherche ; null si le glissement plan n'est pas active. */
+  plan: { depart: number; beta: number | null } | null;
+  /** Cote de l'eau libre, ou null si la saisie est vide. */
+  eauLibre: number | null;
 }
 
 export type Lecture = { ok: true; calcul: Calcul } | { ok: false; message: string };
@@ -78,8 +97,24 @@ export interface Global {
   conforme: boolean;
 }
 
-/** Le resultat du noyau, avec la generation, les coefficients et le verdict global facultatif. */
-export type Resultat = ResultatTalus & { generation: Generation; coefficients: CombinaisonStabilite[]; global: Global | null };
+/** Resultat du glissement plan : le plan caracteristique, une entree par combinaison, le seuil eventuel. */
+export interface ResultatPlanApp {
+  caracteristique: ResultatPlan;
+  combinaisons: { nom: string; F: number; taux: number; conforme: boolean; resultat: ResultatPlan }[];
+  global: Global | null;
+}
+
+/**
+ * Le resultat du noyau, avec la generation, les coefficients, le verdict global facultatif,
+ * le F de Fellenius du cercle caracteristique et le glissement plan s'il est active.
+ */
+export type Resultat = ResultatTalus & {
+  generation: Generation;
+  coefficients: CombinaisonStabilite[];
+  global: Global | null;
+  fellenius: number;
+  plan: ResultatPlanApp | null;
+};
 
 type Point = DonneesTalus['profil'][number];
 type CoucheTalus = DonneesTalus['couches'][number];
@@ -117,6 +152,10 @@ export function saisieParDefaut(): Saisie {
     yc: '18',
     R: '20',
     Fmin: '',
+    planActif: false,
+    planDepart: '15',
+    planBeta: '',
+    eauLibre: '',
   };
 }
 
@@ -198,6 +237,21 @@ export function lireSaisie(s: Saisie): Lecture {
       if (Fmin <= 0) throw new Refus(r.FminPositif(s.Fmin));
     }
 
+    // Glissement plan : sans lui, ses champs restent saisis mais ne sont pas lus.
+    let plan: Calcul['plan'] = null;
+    if (s.planActif) {
+      const depart = nb(s.planDepart, r.plan.depart);
+      let beta: number | null = null;
+      if (s.planBeta.trim() !== '') {
+        beta = nb(s.planBeta, r.plan.beta);
+        if (!(beta > 0 && beta < 90)) throw new Refus(r.betaBorne(s.planBeta));
+      }
+      plan = { depart, beta };
+    }
+
+    let eauLibre: number | null = null;
+    if (s.eauLibre.trim() !== '') eauLibre = nb(s.eauLibre, r.eauLibre);
+
     // ANB 2022 : l'approche est DA1, quelle que soit la liste.
     const approche: Approche = s.profilNormatif === 'anb2022' ? 'DA1' : s.approche1;
 
@@ -215,7 +269,7 @@ export function lireSaisie(s: Saisie): Lecture {
       cercle,
       coteLimite,
     };
-    return { ok: true, calcul: { donnees, Fmin } };
+    return { ok: true, calcul: { donnees, Fmin, plan, eauLibre } };
   } catch (e) {
     if (e instanceof Refus) return { ok: false, message: e.message };
     throw e;
@@ -241,7 +295,45 @@ export function verifier(calcul: Calcul): Resultat {
           const taux = calcul.Fmin / F;
           return { F, Fmin: calcul.Fmin, taux, conforme: taux <= 1 };
         })();
-  return { ...resultat, generation: d.generation, coefficients, global };
+
+  // Glissement plan : le plan caracteristique a coefficients 1, puis chaque combinaison.
+  let plan: ResultatPlanApp | null = null;
+  if (calcul.plan !== null) {
+    const base = {
+      profil: d.profil,
+      couches: d.couches,
+      piezo: d.piezo,
+      bandes: d.bandes,
+      eauLibre: calcul.eauLibre,
+      depart: calcul.plan.depart,
+    };
+    const calculerPlan = (cb: CombinaisonStabilite): ResultatPlan =>
+      calcul.plan!.beta === null
+        ? rechercherPlan(base, cb)
+        : glissementPlan({ ...base, beta: calcul.plan!.beta }, cb);
+    const caracteristique = calculerPlan(combinaisonUnite());
+    const combinaisons = coefficients.map((cb) => {
+      const res = calculerPlan(cb);
+      return { nom: cb.nom, F: res.F, taux: res.taux, conforme: res.taux <= 1, resultat: res };
+    });
+    const planGlobal: Global | null =
+      calcul.Fmin === null
+        ? null
+        : (() => {
+            const taux = calcul.Fmin / caracteristique.F;
+            return { F: caracteristique.F, Fmin: calcul.Fmin, taux, conforme: taux <= 1 };
+          })();
+    plan = { caracteristique, combinaisons, global: planGlobal };
+  }
+
+  return {
+    ...resultat,
+    generation: d.generation,
+    coefficients,
+    global,
+    fellenius: fellenius(resultat.caracteristique.resultat, d.couches),
+    plan,
+  };
 }
 
 /** Nombre a la francaise : virgule decimale, sans zero inutile, 12 chiffres significatifs au plus. */
@@ -375,5 +467,9 @@ export function relire(contenu: string): Saisie {
     yc: texteOu(brut.yc, d.yc),
     R: texteOu(brut.R, d.R),
     Fmin: texteOu(brut.Fmin, d.Fmin),
+    planActif: boolOu(brut.planActif, d.planActif),
+    planDepart: texteOu(brut.planDepart, d.planDepart),
+    planBeta: texteOu(brut.planBeta, d.planBeta),
+    eauLibre: texteOu(brut.eauLibre, d.eauLibre),
   };
 }

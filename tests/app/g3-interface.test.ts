@@ -91,12 +91,14 @@ describe('G3 : resultat', () => {
 });
 
 describe('G3 : affichage, dessin, note, pages', () => {
-  it('vue : une carte par combinaison du plan, une carte caracteristique du plan, Fellenius affiche', () => {
+  it('vue : une carte par combinaison du plan, une carte caracteristique du plan, Fellenius dans la carte caracteristique', () => {
     const r = verifier(lire(avecPlan()));
     const html = verdictsHtml(r);
     for (const x of r.plan!.combinaisons) expect(html).toContain(`data-verification="plan-${x.nom}"`);
     expect(html).toContain('data-verification="plan-caracteristique"');
-    expect(html).toContain('data-verification="fellenius"');
+    const carte = html.match(/data-verification="caracteristique">[\s\S]*?<\/div>/)![0];
+    expect(carte).toContain('class="fellenius"');
+    expect(html).not.toContain('data-verification="fellenius"');
     expect(verdictsHtml(verifier(lire(saisieParDefaut())))).not.toContain('data-verification="plan-');
   });
   it('coupe : plan de glissement et eau libre dessines, sans NaN', () => {

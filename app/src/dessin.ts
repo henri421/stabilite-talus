@@ -37,6 +37,8 @@ interface Libelles {
   hauteur: (v: string) => string;
   surcharge: (nature: 'G' | 'Q', q: string) => string;
   couche: (c: Couche) => string;
+  plan: (beta: string) => string;
+  eauLibre: (y: string) => string;
 }
 
 const valeur = (v: number | undefined): string => (v === undefined ? '—' : nombreAffiche(v));
@@ -60,6 +62,8 @@ const FR: Libelles = {
   surcharge: (nature, q) => `${nature} ${q} kPa`,
   couche: (c) =>
     libelleCouche(c, `c_u,k ${valeur(c.cu)} kPa (non drainé)`, (phi, cohesion) => `φ'k ${phi}° · c'k ${cohesion} kPa`),
+  plan: (beta) => `plan β = ${beta}°`,
+  eauLibre: (y) => `eau libre ${y} m`,
 };
 
 const EN: Libelles = {
@@ -75,6 +79,8 @@ const EN: Libelles = {
   surcharge: (nature, q) => `${nature} ${q} kPa`,
   couche: (c) =>
     libelleCouche(c, `c_u,k ${valeur(c.cu)} kPa (undrained)`, (phi, cohesion) => `φ'k ${phi}° · c'k ${cohesion} kPa`),
+  plan: (beta) => `plane β = ${beta}°`,
+  eauLibre: (y) => `free water ${y} m`,
 };
 
 /** Nombre fini, ou 0 : jamais de NaN dans un attribut. */
@@ -110,6 +116,33 @@ function maxSur(p: readonly Point[], x0: number, x1: number): number {
   let m = Math.max(ySur(p, x0), ySur(p, x1));
   for (const q of p) if (q.x > x0 && q.x < x1) m = Math.max(m, q.y);
   return m;
+}
+
+/** Intervalles en x ou le terrain est strictement sous la cote donnee. */
+function segmentsSous(p: readonly Point[], cote: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i + 1 < p.length; i++) {
+    const g = p[i];
+    const d = p[i + 1];
+    if (!(d.x > g.x)) continue;
+    const gBas = g.y < cote;
+    const dBas = d.y < cote;
+    if (gBas && dBas) {
+      out.push([g.x, d.x]);
+    } else if (gBas !== dBas) {
+      const xc = g.x + ((cote - g.y) * (d.x - g.x)) / (d.y - g.y);
+      if (gBas) out.push([g.x, Math.min(xc, d.x)]);
+      else out.push([Math.max(xc, g.x), d.x]);
+    }
+  }
+  // Segments contigus fusionnes : une seule ligne par plan d'eau.
+  const fusion: [number, number][] = [];
+  for (const sg of out) {
+    const der = fusion[fusion.length - 1];
+    if (der && sg[0] - der[1] < 1e-9) der[1] = Math.max(der[1], sg[1]);
+    else fusion.push([sg[0], sg[1]]);
+  }
+  return fusion;
 }
 
 /** Abscisses ou le profil recoupe un niveau de couche : les formes de couche suivent exactement le terrain. */
@@ -178,6 +211,7 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
   if (rechercheAvecLimite && d.coteLimite !== undefined) bas.push(d.coteLimite);
   const yBas = Math.min(...bas);
   const ys = [...profil.map((p) => p.y), cercle.yc, yBas, ...bases.filter((b) => b > yBas), ...piezo.map((p) => p.y)];
+  if (calcul.eauLibre !== null) ys.push(calcul.eauLibre);
   const xmin = Math.min(...xs);
   const xmax = Math.max(...xs);
   const ymin = Math.min(...ys) - 0.08 * (Math.max(...ys) - Math.min(...ys));
@@ -216,6 +250,24 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
   if (piezo.length > 0) {
     corps.push(`<polyline class="piezo" points="${piezo.map((p) => `${a(X(p.x))},${a(Y(p.y))}`).join(' ')}"/>`);
     corps.push(texte(X(piezo[0].x) + 6, Y(piezo[0].y) - 5, 'texte-eau', L.nappe));
+  }
+
+  // Eau libre : a la cote saisie, seulement la ou le terrain est sous cette cote.
+  if (calcul.eauLibre !== null) {
+    const segments = segmentsSous(profil, calcul.eauLibre);
+    segments.forEach(([x0, x1], k) => {
+      corps.push(ligne(X(x0), Y(calcul.eauLibre!), X(x1), Y(calcul.eauLibre!), 'eau-libre'));
+      if (k === 0) corps.push(texte(X(x0) + 6, Y(calcul.eauLibre!) - 5, 'texte-eau', L.eauLibre(nombreAffiche(calcul.eauLibre!))));
+    });
+  }
+
+  // Plan de glissement : depart et sortie de la combinaison de taux le plus eleve.
+  if (r.plan !== null && r.plan.combinaisons.length > 0) {
+    const g = r.plan.combinaisons.reduce((u, w) => (w.taux > u.taux ? w : u));
+    const dep = g.resultat.depart;
+    const sor = g.resultat.sortie;
+    corps.push(ligne(X(dep.x), Y(dep.y), X(sor.x), Y(sor.y), 'plan-glissement'));
+    corps.push(texte(X(dep.x) + 6, Y(dep.y) - 5, 'texte-refus', L.plan(nombreAffiche(g.resultat.beta))));
   }
 
   // Arc de glissement : extremites sur le terrain, aux bords de la premiere et de la derniere tranche.

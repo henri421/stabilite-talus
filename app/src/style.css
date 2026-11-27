@@ -690,3 +690,7 @@ svg .titre-coupe { fill: var(--refus); font-size: 12px; font-weight: 600; font-f
 .feuilles:empty {
   display: none;
 }
+
+/* Lot G3 : plan de glissement et eau libre. */
+svg .plan-glissement { stroke: var(--traction, #a8442a); stroke-width: 2; stroke-dasharray: 8 4; fill: none; }
+svg .eau-libre { stroke: var(--eau); stroke-width: 1.5; fill: none; }

@@ -75,6 +75,7 @@ function carteCaracteristique(r: Resultat): string {
       `<div class="verdict constat" data-verification="caracteristique">` +
       titre +
       `<p>${ponctuer(detail)}</p>` +
+      ligneFellenius(r) +
       `<p class="note">${t.caracteristique.note}</p></div>`
     );
   }
@@ -84,19 +85,80 @@ function carteCaracteristique(r: Resultat): string {
     `<div class="verdict${depasse ? ' depasse' : ''}" data-verification="caracteristique">` +
     titre +
     `<p>${ponctuer(detail)}</p>` +
+    ligneFellenius(r) +
     `<div class="jauge"><i style="width:${largeur(g.taux)}%"></i></div>` +
     `<span class="taux">${taux(g.taux)}</span></div>`
   );
 }
 
-/** Verdicts : groupe de stabilite (une carte par combinaison) et groupe indicatif (F caracteristique). */
+type PlanCombinaison = NonNullable<Resultat['plan']>['combinaisons'][number];
+
+/** Carte d'une combinaison du glissement plan : F, taux, plan retenu. */
+function cartePlanCombinaison(c: PlanCombinaison): string {
+  const t = textes().vue;
+  const res = c.resultat;
+  const depasse = !(c.taux <= 1);
+  const detail =
+    `F = ${aff(c.F, 3)} ; ${t.plan.beta(aff(res.beta, 2))}, ` +
+    `${t.plan.trace(aff(res.depart.x, 2), aff(res.depart.y, 2), aff(res.sortie.x, 2), aff(res.sortie.y, 2))}`;
+  return (
+    `<div class="verdict${depasse ? ' depasse' : ''}" data-verification="plan-${echapper(c.nom)}">` +
+    `<h3>${texte(c.nom)} <span class="clause">${t.plan.clause}</span></h3>` +
+    `<div class="jauge"><i style="width:${largeur(c.taux)}%"></i></div>` +
+    `<span class="taux">${taux(c.taux)}</span>` +
+    `<p>${ponctuer(detail)}</p></div>`
+  );
+}
+
+/** Carte du plan caracteristique : sans seuil, ou avec la jauge du Fmin quand il est saisi. */
+function cartePlanCaracteristique(r: Resultat): string {
+  const t = textes().vue;
+  const p = r.plan;
+  if (p === null) return '';
+  const k = p.caracteristique;
+  const g = p.global;
+  const cercle = `${t.plan.beta(aff(k.beta, 2))}, ${t.plan.longueur(aff(k.L, 2))}`;
+  const titre =
+    `<h3>${t.plan.caracteristique} <span class="clause">${t.plan.clauseCaracteristique}</span></h3>`;
+  if (g === null) {
+    const detail = `F = ${aff(k.F, 3)}, ${cercle}`;
+    return (
+      `<div class="verdict constat" data-verification="plan-caracteristique">` +
+      titre +
+      `<p>${ponctuer(detail)}</p></div>`
+    );
+  }
+  const depasse = !(g.taux <= 1);
+  const detail = `F = ${aff(g.F, 3)} ${depasse ? "&lt;" : "≥"} Fmin = ${aff(g.Fmin, 2)}, ${cercle}`;
+  return (
+    `<div class="verdict${depasse ? ' depasse' : ''}" data-verification="plan-caracteristique">` +
+    titre +
+    `<p>${ponctuer(detail)}</p>` +
+    `<div class="jauge"><i style="width:${largeur(g.taux)}%"></i></div>` +
+    `<span class="taux">${taux(g.taux)}</span></div>`
+  );
+}
+
+/** Ligne du F de Fellenius, compare au F de Bishop du meme cercle, dans la carte caracteristique. */
+function ligneFellenius(r: Resultat): string {
+  const t = textes().vue.fellenius;
+  return `<p class="fellenius">${t.titre} <span class="clause">${t.clause}</span> : ${ponctuer(t.detail(aff(r.fellenius, 3), aff(r.caracteristique.F, 3)))}</p>`;
+}
+
+/** Verdicts : stabilite, glissement plan s'il est active, puis le groupe indicatif. */
 export function verdictsHtml(r: Resultat): string {
   const t = textes().vue;
   const cartes = r.combinaisons.map((c) => carteCombinaison(r, c)).join('');
   const alertes = r.alertes.map((a) => `<p class="alerte">${sym(phrase(a))}</p>`).join('');
+  const plan =
+    r.plan === null
+      ? ''
+      : `<section class="groupe-verdicts" data-groupe="plan"><h2>${t.plan.titre}</h2>` +
+        `${r.plan.combinaisons.map(cartePlanCombinaison).join('')}${cartePlanCaracteristique(r)}</section>`;
   return ponctuer(
     `<section class="groupe-verdicts" data-groupe="stabilite"><h2>${texte(r.profil)}</h2>` +
       `${cartes}<p class="note">${t.noteTaux}</p>${alertes}</section>` +
+      plan +
       `<section class="groupe-verdicts" data-groupe="indicatif"><h2>${t.groupes.indicatif}</h2>` +
       `${carteCaracteristique(r)}</section>`,
   );

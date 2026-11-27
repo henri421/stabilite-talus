@@ -58,9 +58,13 @@ function normeDe(calcul: Calcul, r: Resultat): string {
   return calcul.donnees.profilNormatif === 'anb2022' ? NORME_1RE_ANB : NORME_1RE;
 }
 
-/** Une verification par combinaison, puis le F global si un seuil est saisi. */
+/**
+ * Une verification par combinaison (Bishop), le F global s'il est saisi, puis les memes
+ * pour le glissement plan s'il est active (ses noms contiennent « plan »).
+ */
 function verificationsDe(r: Resultat): VerificationNote[] {
-  const clauses = textes().note.clauses;
+  const t = textes().note;
+  const clauses = t.clauses;
   const clause = r.generation === '2e' ? clauses.generation2 : clauses.generation1;
   const combinaisons: VerificationNote[] = r.combinaisons.map((c) => ({
     nom: phrase(c.nom),
@@ -68,10 +72,22 @@ function verificationsDe(r: Resultat): VerificationNote[] {
     taux: c.taux,
     ok: c.taux <= 1,
   }));
-  if (r.global === null) return combinaisons;
-  const g = r.global;
-  const global = textes().note.global;
-  return [...combinaisons, { nom: global.nom, clause: global.clause, taux: g.taux, ok: g.conforme }];
+  const global: VerificationNote[] =
+    r.global === null ? [] : [{ nom: t.global.nom, clause: t.global.clause, taux: r.global.taux, ok: r.global.conforme }];
+  const plan: VerificationNote[] =
+    r.plan === null
+      ? []
+      : r.plan.combinaisons.map((c) => ({
+          nom: t.plan.nom(phrase(c.nom)),
+          clause: t.plan.clause,
+          taux: c.taux,
+          ok: c.conforme,
+        }));
+  const planGlobal: VerificationNote[] =
+    r.plan?.global == null
+      ? []
+      : [{ nom: t.plan.global.nom, clause: t.plan.global.clause, taux: r.plan.global.taux, ok: r.plan.global.conforme }];
+  return [...combinaisons, ...global, ...plan, ...planGlobal];
 }
 
 /** Coefficients partiels de chaque combinaison, avec leur source, en blocs de la section calculs. */

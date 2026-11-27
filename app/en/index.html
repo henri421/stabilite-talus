@@ -194,6 +194,28 @@
               “Search for the critical” looks for the most unfavourable circle for each combination: the circle of DA1-1 is
               not necessarily that of DA1-2.
             </p>
+            <label class="case">
+              <input type="checkbox" data-champ="planActif" />
+              <span>Plane sliding</span>
+            </label>
+            <label>
+              <span>Plane start abscissa (m)</span>
+              <input type="text" inputmode="decimal" data-champ="planDepart" />
+            </label>
+            <label>
+              <span>Plane inclination (°)</span>
+              <input type="text" inputmode="decimal" data-champ="planBeta" placeholder="empty: critical plane" />
+            </label>
+            <p class="note">
+              Empty: search for the most unfavourable plane for each combination.
+            </p>
+            <label>
+              <span>Free water level in front of the slope (m)</span>
+              <input type="text" inputmode="decimal" data-champ="eauLibre" />
+            </label>
+            <p class="note">
+              Empty: no free water. Free water is counted in plane sliding only.
+            </p>
           </fieldset>
 
           <fieldset>

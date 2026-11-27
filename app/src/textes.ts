@@ -65,6 +65,10 @@ const FR = {
     Fmin: 'Coefficient global requis',
     FminPositif: (brut: string) =>
       `Coefficient global requis : nombre strictement positif attendu, reçu « ${brut} »`,
+    plan: { depart: 'Départ du plan', beta: 'Inclinaison du plan' },
+    betaBorne: (brut: string) =>
+      `Inclinaison du plan : angle dans ]0 ; 90[ attendu, reçu « ${brut} »`,
+    eauLibre: "Cote de l'eau libre",
     phi: (nom: string, brut: string) => `Couche ${nom}, φ'k hors de ]0 ; 90[ : reçu « ${brut} »`,
     cu: (nom: string, brut: string) => `Couche ${nom}, c_u,k doit être strictement positif : reçu « ${brut} »`,
     format: (recu: string, attendu: string) => `Format inconnu : « ${recu} » ; attendu ${attendu}`,
@@ -97,6 +101,22 @@ const FR = {
       generation2: 'EN 1997-3 §4.6.3 · tableau 4.2',
     },
     groupes: { indicatif: 'F caractéristique, à titre indicatif' },
+    plan: {
+      titre: 'Glissement plan',
+      clause: 'bloc rigide, plan',
+      caracteristique: 'Plan caractéristique',
+      clauseCaracteristique: 'indicatif',
+      trace: (x0: string, y0: string, x1: string, y1: string) =>
+        `plan de (${x0} ; ${y0}) à (${x1} ; ${y1}) m`,
+      longueur: (L: string) => `longueur ${L} m`,
+      beta: (b: string) => `β = ${b}°`,
+    },
+    fellenius: {
+      titre: 'F de Fellenius',
+      clause: 'indicatif',
+      detail: (f: string, bishop: string) =>
+        `F = ${f} sur le cercle caractéristique ; F de Bishop pour comparaison : ${bishop}`,
+    },
     caracteristique: {
       titre: 'F caractéristique',
       clause: 'indicatif',
@@ -122,7 +142,7 @@ const FR = {
       '50 tranches verticales, les mêmes pour la recherche et pour le cercle affiché.',
       'Surcharge variable stabilisatrice non comptée : elle n’est retenue que sur les tranches motrices.',
       'm<sub>α</sub> borné à 0,2 : la sortie de glissement raide est signalée.',
-      'Couches à limites horizontales ; une seule ligne piézométrique ; eau au-dessus du terrain sans poids ni poussée.',
+      'Couches à limites horizontales ; une seule ligne piézométrique ; l’eau libre au-dessus du terrain n’est comptée (poids et poussée) que dans le glissement plan, pas dans Bishop.',
     ],
     tranches: {
       titre: (vue: string, n: number) => `Tranches, ${vue} (${n})`,
@@ -146,6 +166,11 @@ const FR = {
     aucuneCharge: 'Aucune surcharge en bande.',
     clauses: { generation1: '§11.5.1', generation2: 'EN 1997-3 §4.6.3' },
     global: { nom: 'Coefficient de sécurité global (méthode classique)', clause: 'F ≥ Fmin' },
+    plan: {
+      nom: (nom: string) => `Glissement plan, ${nom}`,
+      clause: 'glissement plan',
+      global: { nom: 'Glissement plan, coefficient de sécurité global', clause: 'F ≥ Fmin' },
+    },
     coefficients: 'Coefficients partiels',
     hypotheses: [
       'Bishop simplifié : F itéré jusqu’à une variation inférieure à 10⁻⁷, 200 itérations au plus.',
@@ -153,7 +178,7 @@ const FR = {
       '50 tranches verticales, les mêmes pour la recherche et pour le cercle affiché.',
       'Surcharge variable stabilisatrice non comptée : elle n’est retenue que sur les tranches motrices.',
       'mα borné à 0,2 : la sortie de glissement raide est signalée.',
-      'Couches à limites horizontales ; une seule ligne piézométrique ; eau au-dessus du terrain sans poids ni poussée.',
+      'Couches à limites horizontales ; une seule ligne piézométrique ; l’eau libre au-dessus du terrain n’est comptée (poids et poussée) que dans le glissement plan, pas dans Bishop.',
     ],
   },
   resultats: {
@@ -229,6 +254,9 @@ const EN: Textes = {
     cote: 'Depth limit',
     Fmin: 'Required global factor',
     FminPositif: (brut: string) => `Required global factor: strictly positive number expected, got “${brut}”`,
+    plan: { depart: 'Plane start', beta: 'Plane inclination' },
+    betaBorne: (brut: string) => `Plane inclination: angle within ]0 ; 90[ expected, got “${brut}”`,
+    eauLibre: 'Free water level',
     phi: (nom: string, brut: string) => `Layer ${nom}, φ'k outside ]0 ; 90[: got “${brut}”`,
     cu: (nom: string, brut: string) => `Layer ${nom}, c_u,k must be strictly positive: got “${brut}”`,
     format: (recu: string, attendu: string) => `Unknown format: “${recu}”; expected ${attendu}`,
@@ -261,6 +289,22 @@ const EN: Textes = {
       generation2: 'EN 1997-3 §4.6.3 · table 4.2',
     },
     groupes: { indicatif: 'Characteristic F, for information' },
+    plan: {
+      titre: 'Plane sliding',
+      clause: 'rigid block, plane',
+      caracteristique: 'Characteristic plane',
+      clauseCaracteristique: 'for information',
+      trace: (x0: string, y0: string, x1: string, y1: string) =>
+        `plane from (${x0} ; ${y0}) to (${x1} ; ${y1}) m`,
+      longueur: (L: string) => `length ${L} m`,
+      beta: (b: string) => `β = ${b}°`,
+    },
+    fellenius: {
+      titre: 'Fellenius F',
+      clause: 'for information',
+      detail: (f: string, bishop: string) =>
+        `F = ${f} on the characteristic circle; Bishop F for comparison: ${bishop}`,
+    },
     caracteristique: {
       titre: 'Characteristic F',
       clause: 'for information',
@@ -286,7 +330,7 @@ const EN: Textes = {
       '50 vertical slices, the same for the search and for the displayed circle.',
       'Stabilising variable surcharge not counted: it is retained only on the driving slices.',
       'm<sub>α</sub> capped at 0.2: the steep slip exit is flagged.',
-      'Layers with horizontal boundaries; a single piezometric line; water above the ground without weight or thrust.',
+      'Layers with horizontal boundaries; a single piezometric line; free water above the ground is counted (weight and thrust) only in plane sliding, not in Bishop.',
     ],
     tranches: {
       titre: (vue: string, n: number) => `Slices, ${vue} (${n})`,
@@ -310,6 +354,11 @@ const EN: Textes = {
     aucuneCharge: 'No strip load.',
     clauses: { generation1: '§11.5.1', generation2: 'EN 1997-3 §4.6.3' },
     global: { nom: 'Global safety factor (classical method)', clause: 'F ≥ Fmin' },
+    plan: {
+      nom: (nom: string) => `Plane sliding, ${nom}`,
+      clause: 'plane sliding',
+      global: { nom: 'Plane sliding, global safety factor', clause: 'F ≥ Fmin' },
+    },
     coefficients: 'Partial factors',
     hypotheses: [
       'Simplified Bishop: F iterated until a change below 10⁻⁷, 200 iterations at most.',
@@ -317,7 +366,7 @@ const EN: Textes = {
       '50 vertical slices, the same for the search and for the displayed circle.',
       'Stabilising variable surcharge not counted: it is retained only on the driving slices.',
       'mα capped at 0.2: steep slip exit flagged.',
-      'Layers with horizontal boundaries; a single piezometric line; water above the ground without weight or thrust.',
+      'Layers with horizontal boundaries; a single piezometric line; free water above the ground is counted (weight and thrust) only in plane sliding, not in Bishop.',
     ],
   },
   resultats: {

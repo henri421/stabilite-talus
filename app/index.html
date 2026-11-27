@@ -194,6 +194,28 @@
               « Rechercher le critique » cherche le cercle le plus défavorable pour chaque combinaison : le cercle de
               DA1-1 n’est pas forcément celui de DA1-2.
             </p>
+            <label class="case">
+              <input type="checkbox" data-champ="planActif" />
+              <span>Glissement plan</span>
+            </label>
+            <label>
+              <span>Abscisse du départ du plan (m)</span>
+              <input type="text" inputmode="decimal" data-champ="planDepart" />
+            </label>
+            <label>
+              <span>Inclinaison du plan (°)</span>
+              <input type="text" inputmode="decimal" data-champ="planBeta" placeholder="vide : plan critique" />
+            </label>
+            <p class="note">
+              Vide : recherche du plan le plus défavorable pour chaque combinaison.
+            </p>
+            <label>
+              <span>Cote de l’eau libre devant le talus (m)</span>
+              <input type="text" inputmode="decimal" data-champ="eauLibre" />
+            </label>
+            <p class="note">
+              Vide : sans eau libre. L’eau libre n’est comptée que dans le glissement plan.
+            </p>
           </fieldset>
 
           <fieldset>
