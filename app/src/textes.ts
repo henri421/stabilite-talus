@@ -111,6 +111,12 @@ const FR = {
       longueur: (L: string) => `longueur ${L} m`,
       beta: (b: string) => `β = ${b}°`,
     },
+    hauteurCritique: {
+      titre: 'Hauteur critique',
+      clause: 'talus semblables, F caractéristique',
+      detail: (hc: string, h0: string, f: string) => `H<sub>c</sub> = ${hc} m pour F = ${f} (hauteur saisie ${h0} m)`,
+      erreur: 'non trouvée',
+    },
     fellenius: {
       titre: 'F de Fellenius',
       clause: 'indicatif',
@@ -299,6 +305,12 @@ const EN: Textes = {
       longueur: (L: string) => `length ${L} m`,
       beta: (b: string) => `β = ${b}°`,
     },
+    hauteurCritique: {
+      titre: 'Critical height',
+      clause: 'similar slopes, characteristic F',
+      detail: (hc: string, h0: string, f: string) => `H<sub>c</sub> = ${hc} m for F = ${f} (input height ${h0} m)`,
+      erreur: 'not found',
+    },
     fellenius: {
       titre: 'Fellenius F',
       clause: 'for information',
@@ -429,6 +441,14 @@ const MOTIFS_EN: Record<string, string> = {
 };
 
 const EXACTES: Record<string, string> = {
+  'Pas de hauteur critique : F ne diminue pas avec la hauteur (sol sans cohésion ?).':
+    'No critical height: F does not decrease with height (cohesionless soil?).',
+  'Pas de hauteur critique : le talus reste sous le facteur visé même très bas.':
+    'No critical height: the slope stays below the target factor even when very low.',
+  'Le facteur visé pour la hauteur critique doit être strictement positif.':
+    'The target factor for the critical height must be strictly positive.',
+  'Le profil doit avoir une hauteur pour chercher la hauteur critique.':
+    'The profile must have a height to search for the critical height.',
   'EN 1997-1:2004, valeurs recommandées': 'EN 1997-1:2004, recommended values',
   'EN 1990:2023 et EN 1997:2024-2025, valeurs recommandées': 'EN 1990:2023 and EN 1997:2024-2025, recommended values',
   'valeur caractéristique, coefficient à 1': 'characteristic value, coefficient of 1',

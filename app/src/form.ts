@@ -6,6 +6,7 @@
  * quand l'autre est active ; le noyau ne lit que ceux de la generation retenue.
  */
 
+import { hauteurCritiqueTalus, type ResultatHauteurCritique } from '../../src/critique';
 import { lireNombre } from 'aedificium-ui';
 import { combinaisonsStabilite1g, combinaisonsStabilite2g, profil1g, profil2g, profilAnb2022 } from 'sol-ec7';
 import { profilLu1g } from './annexe';
@@ -67,6 +68,8 @@ export interface Saisie {
   R: string;
   /** Coefficient de securite global exige ; vide, pas de seuil. */
   Fmin: string;
+  /** Hauteur critique des talus semblables (F caracteristique = Fmin, ou 1 sans seuil). */
+  hauteurCritique: boolean;
   /** Glissement plan active : seuls ses deux champs sont alors lus. */
   planActif: boolean;
   /** Abscisse du point de depart du plan (m). */
@@ -85,6 +88,8 @@ export interface Calcul {
   plan: { depart: number; beta: number | null } | null;
   /** Cote de l'eau libre, ou null si la saisie est vide. */
   eauLibre: number | null;
+  /** Hauteur critique demandee. */
+  hauteurCritique: boolean;
 }
 
 export type Lecture = { ok: true; calcul: Calcul } | { ok: false; message: string };
@@ -113,6 +118,8 @@ export type Resultat = ResultatTalus & {
   coefficients: CombinaisonStabilite[];
   global: Global | null;
   fellenius: number;
+  /** Hauteur critique demandee : resultat, ou motif si elle n'existe pas ; null sinon. */
+  hauteurCritique: ResultatHauteurCritique | { erreur: string } | null;
   plan: ResultatPlanApp | null;
 };
 
@@ -152,6 +159,7 @@ export function saisieParDefaut(): Saisie {
     yc: '18',
     R: '20',
     Fmin: '',
+    hauteurCritique: false,
     planActif: false,
     planDepart: '15',
     planBeta: '',
@@ -269,7 +277,7 @@ export function lireSaisie(s: Saisie): Lecture {
       cercle,
       coteLimite,
     };
-    return { ok: true, calcul: { donnees, Fmin, plan, eauLibre } };
+    return { ok: true, calcul: { donnees, Fmin, plan, eauLibre, hauteurCritique: s.hauteurCritique } };
   } catch (e) {
     if (e instanceof Refus) return { ok: false, message: e.message };
     throw e;
@@ -333,6 +341,15 @@ export function verifier(calcul: Calcul): Resultat {
     global,
     fellenius: fellenius(resultat.caracteristique.resultat, d.couches),
     plan,
+    hauteurCritique: !calcul.hauteurCritique
+      ? null
+      : (() => {
+          try {
+            return hauteurCritiqueTalus(d, calcul.Fmin ?? 1);
+          } catch (e) {
+            return { erreur: e instanceof Error ? e.message : String(e) };
+          }
+        })(),
   };
 }
 
@@ -467,6 +484,7 @@ export function relire(contenu: string): Saisie {
     yc: texteOu(brut.yc, d.yc),
     R: texteOu(brut.R, d.R),
     Fmin: texteOu(brut.Fmin, d.Fmin),
+    hauteurCritique: boolOu(brut.hauteurCritique, d.hauteurCritique),
     planActif: boolOu(brut.planActif, d.planActif),
     planDepart: texteOu(brut.planDepart, d.planDepart),
     planBeta: texteOu(brut.planBeta, d.planBeta),

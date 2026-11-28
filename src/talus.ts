@@ -213,3 +213,18 @@ export function verifierTalus(d: DonneesTalus): ResultatTalus {
     alertes,
   };
 }
+
+/** Facteur de securite caracteristique seul (coefficients a 1) : cercle impose ou cercle critique. */
+export function facteurCaracteristique(d: DonneesTalus): number {
+  const couches = d.couches.map(versCouche);
+  const donnees: DonneesBishop = {
+    profil: d.profil,
+    couches,
+    piezo: d.piezo,
+    gammaW: GAMMA_W,
+    bandes: d.bandes,
+    combinaison: combinaisonCaracteristique(),
+    nbTranches: NB_TRANCHES,
+  };
+  return solution(donnees, d.cercle, d.coteLimite).resultat.F;
+}

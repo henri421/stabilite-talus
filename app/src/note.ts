@@ -151,6 +151,7 @@ export function noteDuCalcul(
       calculs: [
         ...detail.map((b): ElementNote => ({ type: 'bloc', bloc: b })),
         ...blocsCoefficients(r),
+        ...blocHauteurCritique(r),
       ],
     },
     verifications: verificationsDe(r),
@@ -158,4 +159,13 @@ export function noteDuCalcul(
       ...(r.generation === '2e' ? [avertissement2eGeneration()] : []),
       ...(r.generation === '1re' && calcul.donnees.profilNormatif === 'lu' ? [avertissementAnnexeLu(false)].filter((a) => a !== '') : []), ...r.alertes.map((a) => phrase(a))],
   };
+}
+
+/** Hauteur critique des talus semblables, en bloc de la section calculs, si elle est demandee. */
+function blocHauteurCritique(r: Resultat): ElementNote[] {
+  const h = r.hauteurCritique;
+  if (h === null) return [];
+  const t = textes().vue.hauteurCritique;
+  const valeur = 'erreur' in h ? `${t.erreur} : ${phrase(h.erreur)}` : `${nombreAffiche(h.Hc, 2)} m (F = ${nombreAffiche(h.Fcible, 2)} ; H = ${nombreAffiche(h.H0, 2)} m)`;
+  return [{ type: 'bloc', bloc: { titre: t.titre, lignes: [{ symbole: 'H_c', libelle: t.clause, valeur }], note: null } }];
 }

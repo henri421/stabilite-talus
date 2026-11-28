@@ -76,6 +76,7 @@ function carteCaracteristique(r: Resultat): string {
       titre +
       `<p>${ponctuer(detail)}</p>` +
       ligneFellenius(r) +
+      ligneHauteurCritique(r) +
       `<p class="note">${t.caracteristique.note}</p></div>`
     );
   }
@@ -86,6 +87,7 @@ function carteCaracteristique(r: Resultat): string {
     titre +
     `<p>${ponctuer(detail)}</p>` +
     ligneFellenius(r) +
+    ligneHauteurCritique(r) +
     `<div class="jauge"><i style="width:${largeur(g.taux)}%"></i></div>` +
     `<span class="taux">${taux(g.taux)}</span></div>`
   );
@@ -143,6 +145,15 @@ function cartePlanCaracteristique(r: Resultat): string {
 function ligneFellenius(r: Resultat): string {
   const t = textes().vue.fellenius;
   return `<p class="fellenius">${t.titre} <span class="clause">${t.clause}</span> : ${ponctuer(t.detail(aff(r.fellenius, 3), aff(r.caracteristique.F, 3)))}</p>`;
+}
+
+/** Hauteur critique des talus semblables, si elle est demandee. */
+export function ligneHauteurCritique(r: Resultat): string {
+  const h = r.hauteurCritique;
+  if (h === null) return '';
+  const t = textes().vue.hauteurCritique;
+  const corps = 'erreur' in h ? `${t.erreur} : ${sym(phrase(h.erreur))}` : t.detail(aff(h.Hc, 2), aff(h.H0, 2), aff(h.Fcible, 2));
+  return `<p class="hauteur-critique" data-role="hauteur-critique">${t.titre} <span class="clause">${t.clause}</span> : ${ponctuer(corps)}</p>`;
 }
 
 /** Verdicts : stabilite, glissement plan s'il est active, puis le groupe indicatif. */
