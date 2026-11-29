@@ -52,7 +52,7 @@ function sectionDe(symbole: string): Section {
   return 'hypotheses';
 }
 
-function normeDe(calcul: Calcul, r: Resultat): string {
+export function normeDe(calcul: Calcul, r: Resultat): string {
   if (r.generation === '2e') return NORMES_2E;
   if (calcul.donnees.profilNormatif === 'lu') return NORME_1RE_LU;
   return calcul.donnees.profilNormatif === 'anb2022' ? NORME_1RE_ANB : NORME_1RE;

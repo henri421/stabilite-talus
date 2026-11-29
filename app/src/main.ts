@@ -40,6 +40,7 @@ import {
   type Saisie,
 } from './form';
 import { coupe, vueGouvernante, vuesDisponibles } from './dessin';
+import { classeurDuCalcul, fichierExcel, TYPE_XLSX } from './excel';
 import { STYLES_TRACE } from './export';
 import { noteDuCalcul } from './note';
 import { textes } from './textes';
@@ -473,6 +474,13 @@ document.addEventListener('click', (evenement) => {
   if (action === 'exporter-coupe') {
     const trace = coupe(e.calcul, e.resultat, vue, optionsDessin());
     telecharger('stabilite-talus-coupe.svg', svgAutonome(trace, STYLES_TRACE), 'image/svg+xml;charset=utf-8');
+  } else if (action === 'exporter-excel') {
+    const classeur = classeurDuCalcul(e.calcul, e.resultat, {
+      titre: exige<HTMLElement>('header h1').textContent ?? 'stabilite-talus',
+      ...cartouche(),
+    });
+    const f = fichierExcel(classeur, e.resultat.generation);
+    telecharger(f.nom, f.octets, TYPE_XLSX);
   } else if (action === 'exporter-resultats') {
     const blocs = [blocEntrees(e.calcul), ...blocsResultat(e.resultat)];
     telecharger('stabilite-talus-resultats.csv', resultatsEnCsv(blocsEnTexte(blocs)), 'text/csv;charset=utf-8');
