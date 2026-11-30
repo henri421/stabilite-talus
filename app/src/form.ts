@@ -68,6 +68,24 @@ export interface RegionSaisie {
   contour: PointSaisi[];
 }
 
+/** Un renfort general (B5d) : type, tete, longueur, inclinaison, sens, resistances en texte. Les champs non retenus pour le type restent saisis. */
+export interface RenfortSaisie {
+  type: 'geosynthetique' | 'clou' | 'tirant';
+  x0: string;
+  y0: string;
+  L: string;
+  inclinaison: string;
+  sens: 'droite' | 'gauche';
+  Rt: string;
+  rpo: string;
+  /** Tirant seulement : longueur libre, non comptee a l'arrachement. */
+  longueurLibre: string;
+  /** Clou et tirant : resistance en tete ; vide, pas de limite. */
+  Rtete: string;
+}
+
+export const CHOIX_TYPE_RENFORT: readonly RenfortSaisie['type'][] = ['geosynthetique', 'clou', 'tirant'];
+
 /** Une seule saisie pour les deux generations : tout est du texte, sauf les choix et les listes. */
 export interface Saisie {
   generation: Generation;
@@ -82,6 +100,8 @@ export interface Saisie {
   bandes: BandeSaisie[];
   /** Polygones de materiau (B5c), en plus des couches horizontales. */
   regions: RegionSaisie[];
+  /** Renforts generaux (B5d) : geosynthetiques, clous, tirants. */
+  renforts: RenfortSaisie[];
   modeCercle: ModeCercle;
   /** Recherche : cote sous laquelle le cercle ne descend pas ; vide, pas de limite. */
   coteLimite: string;
@@ -186,6 +206,7 @@ export function saisieParDefaut(): Saisie {
     ],
     bandes: [],
     regions: [],
+    renforts: [],
     modeCercle: 'recherche',
     coteLimite: '-10',
     xc: '5',
@@ -319,6 +340,33 @@ function lireRegion(g: RegionSaisie, rang: number): RegionTalus {
   return { contour, couche: { ...commun, drainage: 'non_draine', cu } };
 }
 
+type RenfortTalus = NonNullable<DonneesTalus['renforts']>[number];
+
+/**
+ * Un renfort general : geometrie et resistances lues en nombres. La longueur libre n'est lue que pour
+ * un tirant, la resistance en tete que pour un clou ou un tirant (vide : pas de limite en tete).
+ */
+function lireRenfort(g: RenfortSaisie, rang: number): RenfortTalus {
+  const r = textes().refus;
+  const ctx = (champ: string): string => r.renfort(rang, champ);
+  const champs = r.champsRenfort;
+  const sens: 1 | -1 = g.sens === 'gauche' ? -1 : 1;
+  const commun = {
+    type: g.type,
+    x0: nb(g.x0, ctx(champs.x0)),
+    y0: nb(g.y0, ctx(champs.y0)),
+    L: nb(g.L, ctx(champs.L)),
+    inclinaison: nb(g.inclinaison, ctx(champs.inclinaison)),
+    sens,
+    Rt: nb(g.Rt, ctx(champs.Rt)),
+    rpo: nb(g.rpo, ctx(champs.rpo)),
+  };
+  if (g.type === 'geosynthetique') return commun;
+  const rtete = g.Rtete.trim() === '' ? {} : { Rtete: nb(g.Rtete, ctx(champs.Rtete)) };
+  if (g.type === 'clou') return { ...commun, ...rtete };
+  return { ...commun, longueurLibre: nb(g.longueurLibre, ctx(champs.longueurLibre)), ...rtete };
+}
+
 /** Convertit la saisie ; refuse en nommant le premier champ illisible. */
 export function lireSaisie(s: Saisie): Lecture {
   try {
@@ -328,6 +376,7 @@ export function lireSaisie(s: Saisie): Lecture {
     const piezo = s.avecNappe ? lirePoints(s.piezo, r.listes.piezo) : null;
     const bandes = s.bandes.map((b, i) => lireBande(b, i + 1));
     const regions = s.regions.map((g, i) => lireRegion(g, i + 1));
+    const renforts = s.renforts.map((g, i) => lireRenfort(g, i + 1));
 
     let cercle: Cercle | null = null;
     let coteLimite: number | undefined;
@@ -380,6 +429,7 @@ export function lireSaisie(s: Saisie): Lecture {
       piezo,
       bandes,
       ...(regions.length === 0 ? {} : { regions }),
+      ...(renforts.length === 0 ? {} : { renforts }),
       cercle,
       coteLimite,
       ...(surface === undefined ? {} : { surface }),
@@ -417,6 +467,9 @@ export function verifier(calcul: Calcul): Resultat {
   if (calcul.plan !== null) {
     if (d.regions !== undefined && d.regions.length > 0) {
       throw new Error('Le glissement plan ne tient pas compte des matériaux en polygones : le désactiver ou retirer les régions.');
+    }
+    if (d.renforts !== undefined && d.renforts.length > 0) {
+      throw new Error('Le glissement plan ne tient pas compte des renforts : le désactiver ou retirer les renforts.');
     }
     const base = {
       profil: d.profil,
@@ -576,6 +629,24 @@ function regionOu(valeur: unknown): RegionSaisie | null {
   };
 }
 
+/** Un renfort valide : type et sens inconnus pris par defaut ; textes absents vides. */
+function renfortOu(valeur: unknown): RenfortSaisie | null {
+  if (typeof valeur !== 'object' || valeur === null) return null;
+  const o = valeur as Record<string, unknown>;
+  return {
+    type: choixOu(o.type, CHOIX_TYPE_RENFORT, 'geosynthetique'),
+    x0: texteOu(o.x0, '0'),
+    y0: texteOu(o.y0, '0'),
+    L: texteOu(o.L, '10'),
+    inclinaison: texteOu(o.inclinaison, '0'),
+    sens: choixOu(o.sens, ['droite', 'gauche'] as const, 'droite'),
+    Rt: texteOu(o.Rt, '100'),
+    rpo: texteOu(o.rpo, '10'),
+    longueurLibre: texteOu(o.longueurLibre, '0'),
+    Rtete: texteOu(o.Rtete, ''),
+  };
+}
+
 /** Une surcharge valide a ses trois nombres en texte ; la nature inconnue devient G. */
 function bandeOu(valeur: unknown): BandeSaisie | null {
   if (typeof valeur !== 'object' || valeur === null) return null;
@@ -623,6 +694,12 @@ export function relire(contenu: string): Saisie {
           return region === null ? [] : [region];
         })
       : d.regions,
+    renforts: Array.isArray(brut.renforts)
+      ? brut.renforts.flatMap((valeur: unknown) => {
+          const renfort = renfortOu(valeur);
+          return renfort === null ? [] : [renfort];
+        })
+      : d.renforts,
     modeCercle: choixOu(brut.modeCercle, CHOIX_MODE_CERCLE, d.modeCercle),
     coteLimite: texteOu(brut.coteLimite, d.coteLimite),
     xc: texteOu(brut.xc, d.xc),

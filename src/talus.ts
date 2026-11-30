@@ -35,6 +35,7 @@ import type {
   MethodeStabilite,
   Point,
   RegionMateriau,
+  RenfortGeneral,
   ResultatCercle,
   Risque,
 } from 'sol-ec7';
@@ -101,7 +102,12 @@ export interface DonneesTalus {
   fonction?: FonctionInterTranches;
   /** Polygones de materiau (B5c) ; absent ou vide : couches seules, nombres d'avant B5c. */
   regions?: RegionSaisie[];
+  /** Renforts generaux (B5d) : geosynthetiques, clous, tirants ; absent ou vide : aucun renfort. */
+  renforts?: RenfortTalus[];
 }
+
+/** Renfort general tel que le noyau de sol-ec7 le lit (m, kN/m, degres). */
+export type RenfortTalus = RenfortGeneral;
 
 export interface ResultatCombinaison {
   nom: string;
@@ -158,6 +164,12 @@ function regionsDe(d: DonneesTalus): { regions?: RegionMateriau[] } {
       return { contour: r.contour, couche: versCouche(r.couche) };
     }),
   };
+}
+
+/** Renforts passes au moteur seulement s'ils sont saisis : absents, aucune force, nombres d'avant B5d. */
+function renfortsDe(d: DonneesTalus): { renfortsGeneraux?: RenfortGeneral[] } {
+  if (d.renforts === undefined || d.renforts.length === 0) return {};
+  return { renfortsGeneraux: d.renforts };
 }
 
 /** Methode et fonction passees au noyau seulement si elles sont saisies : absentes, Bishop d'avant B5a. */
@@ -276,6 +288,7 @@ export function verifierTalus(d: DonneesTalus): ResultatTalus {
     nbTranches: NB_TRANCHES,
     ...methodeDe(d),
     ...regionsDe(d),
+    ...renfortsDe(d),
   });
 
   const alertes: string[] = [];
@@ -342,6 +355,7 @@ export function facteurCaracteristique(d: DonneesTalus): number {
     nbTranches: NB_TRANCHES,
     ...methodeDe(d),
     ...regionsDe(d),
+    ...renfortsDe(d),
   };
   return solution(donnees, d).resultat.F;
 }

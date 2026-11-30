@@ -158,11 +158,25 @@ function abscissesCouches(p: readonly Point[], niveaux: readonly number[]): numb
   return xs.sort((u, v) => u - v);
 }
 
+type Renfort = NonNullable<Calcul['donnees']['renforts']>[number];
+type ForceRenfort = Resultat['caracteristique']['resultat']['renfortsGeneraux'][number];
+
+/**
+ * Extremite de l'axe d'un renfort (B5d) : il part de la tete et descend de `inclinaison` degres
+ * sous l'horizontale, dans le sens saisi (+1 : x croissants). Meme geometrie que le moteur.
+ */
+function extremiteRenfort(r: Renfort): Point {
+  const th = (r.inclinaison * Math.PI) / 180;
+  return { x: r.x0 + r.sens * r.L * Math.cos(th), y: r.y0 - r.L * Math.sin(th) };
+}
+
 interface VueDe {
   cercle: Cercle;
   polyligne: Point[] | null;
   F: number;
   tranches: Tranche[];
+  /** Renforts generaux coupes par la surface de la vue. */
+  renforts: ForceRenfort[];
 }
 
 function vueDe(r: Resultat, vue: string): VueDe {
@@ -172,11 +186,12 @@ function vueDe(r: Resultat, vue: string): VueDe {
       polyligne: r.caracteristique.polyligne,
       F: r.caracteristique.F,
       tranches: r.caracteristique.resultat.tranches,
+      renforts: r.caracteristique.resultat.renfortsGeneraux,
     };
   }
   const c = r.combinaisons.find((x) => x.nom === vue);
   if (!c) throw new Error(`vue inconnue : ${vue}`);
-  return { cercle: c.cercle, polyligne: c.polyligne, F: c.F, tranches: c.resultat.tranches };
+  return { cercle: c.cercle, polyligne: c.polyligne, F: c.F, tranches: c.resultat.tranches, renforts: c.resultat.renfortsGeneraux };
 }
 
 /** 'caracteristique', puis les combinaisons dans l'ordre du noyau. */
@@ -216,6 +231,7 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
     ...d.bandes.flatMap((b) => [b.x0, b.x1]),
     ...piezo.map((p) => p.x),
     ...(d.regions ?? []).flatMap((g) => g.contour.map((p) => p.x)),
+    ...(d.renforts ?? []).flatMap((g) => [g.x0, extremiteRenfort(g).x]),
   ];
   // En bas, le cadre s'arrete un peu sous le plus bas du terrain, de l'arc et de la cote limite :
   // une couche profonde n'agrandit pas le dessin, elle est coupee au bord.
@@ -230,6 +246,7 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
     ...bases.filter((b) => b > yBas),
     ...piezo.map((p) => p.y),
     ...(d.regions ?? []).flatMap((g) => g.contour.map((p) => p.y)),
+    ...(d.renforts ?? []).flatMap((g) => [g.y0, extremiteRenfort(g).y]),
   ];
   if (calcul.eauLibre !== null) ys.push(calcul.eauLibre);
   const xmin = Math.min(...xs);
@@ -350,6 +367,17 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
       .join(' ');
     corps.push(`<path class="masse" d="${surface} ${terrainInverse} Z"/>`);
   }
+
+  // Renforts generaux (B5d) : chaque renfort en trait ; son point de coupe marque, avec la force retenue.
+  (d.renforts ?? []).forEach((rf, k) => {
+    const fin = extremiteRenfort(rf);
+    corps.push(ligne(X(rf.x0), Y(rf.y0), X(fin.x), Y(fin.y), 'renfort'));
+    const force = v.renforts.find((f) => f.indice === k);
+    if (force !== undefined) {
+      corps.push(`<circle class="renfort-coupe" cx="${a(X(force.xCoupe))}" cy="${a(Y(force.yCoupe))}" r="3"/>`);
+      corps.push(texte(X(force.xCoupe) + 6, Y(force.yCoupe) + 12, 'texte-coupe', `R${k + 1} · T = ${nombreAffiche(force.T, 1)} kN/m`));
+    }
+  });
 
   // Tranches : une dizaine sur le total, du terrain a la base.
   if (options.tranches) {

@@ -11,6 +11,8 @@ svg .couche-draine { fill: #ede6d6; }
 svg .couche-non-draine { fill: #e3e0da; }
 svg .limite-couche { stroke: #9a978f; stroke-width: 1; stroke-dasharray: 4 3; }
 svg .region { fill: #b5a27a; fill-opacity: 0.3; stroke: #6b5a2e; stroke-width: 1; }
+svg .renfort { fill: none; stroke: #2e6b3a; stroke-width: 2; }
+svg .renfort-coupe { fill: #2e6b3a; stroke: none; }
 svg .masse { fill: #a52121; fill-opacity: 0.07; stroke: none; }
 svg .cercle { fill: none; stroke: #a52121; stroke-width: 2; }
 svg .surface { fill: none; stroke: #a52121; stroke-width: 2; }

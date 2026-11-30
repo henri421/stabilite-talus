@@ -252,6 +252,74 @@ export function tranchesHtml(r: Resultat, vue: string): string {
   );
 }
 
+/** Force d'un renfort general coupe, telle que le noyau la rend. */
+type ForceRenfort = Resultat['caracteristique']['resultat']['renfortsGeneraux'][number];
+
+/** Gouvernant d'un renfort : cle des textes (`renforts.gouverne`). */
+const CLE_GOUVERNE: Record<ForceRenfort['gouverne'], 'rupture' | 'stable' | 'tete'> = {
+  rupture: 'rupture',
+  'arrachement-stable': 'stable',
+  'arrachement-tete': 'tete',
+};
+
+/** Une ligne par renfort de la saisie : force retenue et ce qui gouverne ; null si la surface ne le coupe pas. */
+export function lignesRenforts(
+  calcul: Calcul,
+  forces: ForceRenfort[],
+): { rang: number; nom: string; type: string; T: number | null; gouverne: string | null }[] {
+  const t = textes().renforts;
+  return (calcul.donnees.renforts ?? []).map((g, k) => {
+    const f = forces.find((x) => x.indice === k);
+    return {
+      rang: k + 1,
+      nom: t.renfort(k + 1),
+      type: t.types[g.type],
+      T: f === undefined ? null : f.T,
+      gouverne: f === undefined ? null : t.gouverne[CLE_GOUVERNE[f.gouverne]],
+    };
+  });
+}
+
+/** Tableau des renforts de la vue : 'caracteristique' ou le nom d'une combinaison ; vide sans renfort. */
+export function renfortsHtml(calcul: Calcul, r: Resultat, vue: string): string {
+  if ((calcul.donnees.renforts ?? []).length === 0) return '';
+  const res = vue === 'caracteristique' ? r.caracteristique.resultat : r.combinaisons.find((c) => c.nom === vue)?.resultat;
+  if (!res) return '';
+  const t = textes().renforts;
+  const lignes = lignesRenforts(calcul, res.renfortsGeneraux)
+    .map(
+      (l) =>
+        `<tr><td>${echapper(l.nom)}</td><td>${echapper(l.type)}</td><td class="n">${l.T === null ? '' : aff(l.T, 1)}</td>` +
+        `<td>${echapper(l.gouverne ?? t.nonCoupe)}</td></tr>`,
+    )
+    .join('');
+  const nom = vue === 'caracteristique' ? textes().vue.caracteristique.titre : phrase(vue);
+  const c = t.colonnes;
+  return (
+    `<details class="deriv"><summary>${t.titre(nom)}</summary><div class="defile"><table><thead><tr>` +
+    `<th>${c.renfort}</th><th>${c.type}</th><th class="n">${c.T}</th><th>${c.gouverne}</th></tr></thead>` +
+    `<tbody>${lignes}</tbody></table></div></details>`
+  );
+}
+
+/** Blocs de la note : les renforts de la vue caracteristique puis de la combinaison gouvernante ; vide sans renfort. */
+export function blocsRenforts(calcul: Calcul, r: Resultat): BlocResultat[] {
+  if ((calcul.donnees.renforts ?? []).length === 0) return [];
+  const t = textes().renforts;
+  const gouvernante = r.combinaisons.find((c) => c.nom === r.gouvernant);
+  const vues: [string, ForceRenfort[]][] = [[textes().vue.caracteristique.titre, r.caracteristique.resultat.renfortsGeneraux]];
+  if (gouvernante !== undefined) vues.push([phrase(gouvernante.nom), gouvernante.resultat.renfortsGeneraux]);
+  return vues.map(([nom, forces]) => ({
+    titre: t.titre(nom),
+    lignes: lignesRenforts(calcul, forces).map((l) => ({
+      symbole: `R${l.rang}`,
+      libelle: `${l.nom}, ${l.type}`,
+      valeur: l.T === null ? t.nonCoupe : `${aff(l.T, 1)} kN/m, ${l.gouverne ?? ''}`,
+    })),
+    note: null,
+  }));
+}
+
 /** Donnees d'entree : profil, couches, nappe, bandes, cercle ou cote limite, puis les choix normatifs. */
 export function blocEntrees(calcul: Calcul): BlocResultat {
   const t = textes().entrees;
@@ -280,6 +348,19 @@ export function blocEntrees(calcul: Calcul): BlocResultat {
       `${S.couche} ${i + 1}`,
       t.couche(c.nom),
       `${comp}, base ${aff(c.base, 2)} m, γ = ${aff(c.gamma, 2)} kN/m³, γsat = ${aff(c.gammaSat, 2)} kN/m³`,
+    );
+  });
+
+  // Renforts generaux (B5d) : une ligne par renfort, type, tete, longueur, inclinaison, sens, resistances.
+  (d.renforts ?? []).forEach((g, i) => {
+    const r = textes().renforts;
+    const sens = g.sens === 1 ? textes().page.sensDroite : textes().page.sensGauche;
+    const libre = g.longueurLibre === undefined ? '' : ` · ${r.libre} = ${aff(g.longueurLibre, 2)} m`;
+    const tete = g.Rtete === undefined ? '' : ` · ${r.rtete} = ${aff(g.Rtete, 1)} kN/m`;
+    ligne(
+      `${S.renfort} ${i + 1}`,
+      r.renfort(i + 1),
+      `${r.types[g.type]} · ${r.tete} (${aff(g.x0, 2)} ; ${aff(g.y0, 2)}) m · L = ${aff(g.L, 2)} m · ${aff(g.inclinaison, 1)} ° · ${sens} · R_t = ${aff(g.Rt, 1)} kN/m · r_po = ${aff(g.rpo, 1)} kN/m/m${libre}${tete}`,
     );
   });
 

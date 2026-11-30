@@ -39,15 +39,17 @@ import {
   type CoucheSaisie,
   type PointSaisi,
   type RegionSaisie,
+  type RenfortSaisie,
   type Resultat,
   type Saisie,
+  CHOIX_TYPE_RENFORT,
 } from './form';
 import { coupe, vueGouvernante, vuesDisponibles } from './dessin';
 import { classeurDuCalcul, fichierExcel, TYPE_XLSX } from './excel';
 import { STYLES_TRACE } from './export';
 import { noteDuCalcul } from './note';
 import { textes } from './textes';
-import { blocEntrees, blocsResultat, messageDErreur, tranchesHtml, verdictsHtml, voletsHtml } from './vue';
+import { blocEntrees, blocsResultat, messageDErreur, renfortsHtml, tranchesHtml, verdictsHtml, voletsHtml } from './vue';
 import './style.css';
 
 // La langue d'abord : tout rendu la lit (`index.html` ou `en/index.html`).
@@ -71,6 +73,7 @@ const zones = {
   bandes: exige<HTMLElement>('[data-role="bandes"]'),
   couches: exige<HTMLElement>('[data-role="couches"]'),
   regions: exige<HTMLElement>('[data-role="regions"]'),
+  renforts: exige<HTMLElement>('[data-role="renforts"]'),
   vues: exige<HTMLElement>('[data-role="vues"]'),
   coupe: exige<HTMLElement>('[data-role="coupe"]'),
   tranches: exige<HTMLElement>('[data-role="tranches"]'),
@@ -133,6 +136,8 @@ const CHAMPS_COUCHE: readonly string[] = ['nom', 'base', 'gamma', 'gammaSat', 'p
 type ChampRegion = 'nom' | 'gamma' | 'gammaSat' | 'phi' | 'c' | 'cu';
 const CHAMPS_REGION: readonly string[] = ['nom', 'gamma', 'gammaSat', 'phi', 'c', 'cu'];
 const CHAMPS_BANDE: readonly string[] = ['x0', 'x1', 'q', 'nature'];
+type ChampRenfort = 'type' | 'sens' | 'x0' | 'y0' | 'L' | 'inclinaison' | 'Rt' | 'rpo' | 'longueurLibre' | 'Rtete';
+const CHAMPS_RENFORT: readonly string[] = ['type', 'sens', 'x0', 'y0', 'L', 'inclinaison', 'Rt', 'rpo', 'longueurLibre', 'Rtete'];
 
 function boutons(selecteur: string): HTMLButtonElement[] {
   return [...formulaire.querySelectorAll<HTMLButtonElement>(selecteur)];
@@ -236,8 +241,31 @@ function blocRegion(g: RegionSaisie, i: number): string {
   </fieldset>`;
 }
 
+/** Un bloc par renfort (B5d) : type et sens, tete, longueur, inclinaison, resistances ; longueur libre et R_tete selon le type. */
+function blocRenfort(g: RenfortSaisie, i: number): string {
+  const n = i + 1;
+  const t = textes().page;
+  const aria = (libelle: string): string => libelle.replace(/<[^>]+>/g, '');
+  const champ = (cle: Exclude<ChampRenfort, 'type' | 'sens'>): string =>
+    `<label><span>${t.libellesRenfort[cle]}</span><input type="text" inputmode="decimal" data-renfort="${i}" data-champ-renfort="${cle}" value="${echapper(g[cle])}" aria-label="${t.champRenfort(aria(t.libellesRenfort[cle]), n)}" /></label>`;
+  const types = CHOIX_TYPE_RENFORT.map((v) => `<option value="${v}"${g.type === v ? ' selected' : ''}>${t.typesRenfort[v]}</option>`).join('');
+  const sens = (v: 'droite' | 'gauche', libelle: string): string => `<option value="${v}"${g.sens === v ? ' selected' : ''}>${libelle}</option>`;
+  return `<fieldset>
+    <legend>${t.renfort(n)}</legend>
+    <label><span>${t.typeRenfort}</span><select data-renfort="${i}" data-champ-renfort="type" aria-label="${t.champRenfort(t.typeRenfort, n)}">${types}</select></label>
+    <label><span>${t.sensRenfort}</span><select data-renfort="${i}" data-champ-renfort="sens" aria-label="${t.champRenfort(t.sensRenfort, n)}">${sens('droite', t.sensDroite)}${sens('gauche', t.sensGauche)}</select></label>
+    ${champ('x0')}${champ('y0')}${champ('L')}${champ('inclinaison')}${champ('Rt')}${champ('rpo')}
+    ${g.type === 'tirant' ? champ('longueurLibre') : ''}
+    ${g.type === 'geosynthetique' ? '' : champ('Rtete')}
+    <div class="boutons">
+      <button type="button" data-action="retirer-renfort" data-renfort="${i}" aria-label="${t.retirerRenfort(n)}">${t.retirer}</button>
+    </div>
+  </fieldset>`;
+}
+
 /** Les listes se redessinent quand leurs lignes changent ; une saisie ne les redessine pas (le curseur resterait perdu). */
 function dessinerListes(): void {
+  zones.renforts.innerHTML = saisie.renforts.map((g, i) => blocRenfort(g, i)).join('');
   zones.regions.innerHTML = saisie.regions.map((g, i) => blocRegion(g, i)).join('');
   zones.profil.innerHTML = saisie.profil.map((p, i) => ligneDePoint('profil', p, i)).join('');
   zones.piezo.innerHTML = saisie.piezo.map((p, i) => ligneDePoint('piezo', p, i)).join('');
@@ -314,7 +342,7 @@ function renduDessin(): void {
     return;
   }
   zones.coupe.innerHTML = coupe(dernier.calcul, dernier.resultat, vue, optionsDessin());
-  zones.tranches.innerHTML = tranchesHtml(dernier.resultat, vue);
+  zones.tranches.innerHTML = tranchesHtml(dernier.resultat, vue) + renfortsHtml(dernier.calcul, dernier.resultat, vue);
 }
 
 function viderResultats(): void {
@@ -357,7 +385,18 @@ function lireEdition(cible: EventTarget | null): void {
   if (!(cible instanceof HTMLInputElement || cible instanceof HTMLSelectElement)) return;
   const d = cible.dataset;
 
-  if (d.region !== undefined && d.coord !== undefined && d.index !== undefined) {
+  if (d.renfort !== undefined && d.champRenfort !== undefined) {
+    const g = saisie.renforts[Number(d.renfort)];
+    if (g === undefined || !CHAMPS_RENFORT.includes(d.champRenfort)) return;
+    if (d.champRenfort === 'type') {
+      g.type = CHOIX_TYPE_RENFORT.includes(cible.value as RenfortSaisie['type']) ? (cible.value as RenfortSaisie['type']) : 'geosynthetique';
+      dessinerListes();
+    } else if (d.champRenfort === 'sens') {
+      g.sens = cible.value === 'gauche' ? 'gauche' : 'droite';
+    } else {
+      g[d.champRenfort as Exclude<ChampRenfort, 'type' | 'sens'>] = cible.value;
+    }
+  } else if (d.region !== undefined && d.coord !== undefined && d.index !== undefined) {
     const p = saisie.regions[Number(d.region)]?.contour[Number(d.index)];
     if (p === undefined) return;
     if (d.coord === 'x') p.x = cible.value;
@@ -463,6 +502,29 @@ document.addEventListener('click', (evenement) => {
   const action = d.action;
   if (action === undefined) return;
 
+  if (action === 'ajouter-renfort') {
+    // Un géosynthétique horizontal, tiré vers la gauche depuis la face : à ajuster, la coupe dépend du talus.
+    saisie.renforts.push({
+      type: 'geosynthetique',
+      x0: '12',
+      y0: '1.5',
+      L: '20',
+      inclinaison: '0',
+      sens: 'gauche',
+      Rt: '100',
+      rpo: '10',
+      longueurLibre: '0',
+      Rtete: '',
+    });
+    dessinerListes();
+    return recalculer();
+  }
+  if (action === 'retirer-renfort') {
+    const i = Number(d.renfort);
+    if (Number.isInteger(i)) saisie.renforts.splice(i, 1);
+    dessinerListes();
+    return recalculer();
+  }
   if (action === 'ajouter-region') {
     // Un triangle sous le terrain, aux parametres du sable par defaut : a ajuster.
     saisie.regions.push({

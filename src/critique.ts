@@ -37,6 +37,23 @@ export function talusSemblable(d: DonneesTalus, s: number): DonneesTalus {
     ...(d.regions === undefined
       ? {}
       : { regions: d.regions.map((r) => ({ contour: r.contour.map(pt), couche: { ...r.couche, base: cote(r.couche.base) } })) }),
+    ...(d.renforts === undefined ? {} : { renforts: d.renforts.map((r) => renfortDilate(r, s, pt)) }),
+  };
+}
+
+/** Renfort dilate comme la coupe : tete et longueurs (libre comprise) ; forces, inclinaison et sens inchanges. */
+function renfortDilate(
+  r: NonNullable<DonneesTalus['renforts']>[number],
+  s: number,
+  pt: (p: { x: number; y: number }) => { x: number; y: number }
+): NonNullable<DonneesTalus['renforts']>[number] {
+  const tete = pt({ x: r.x0, y: r.y0 });
+  return {
+    ...r,
+    x0: tete.x,
+    y0: tete.y,
+    L: s * r.L,
+    ...(r.longueurLibre === undefined ? {} : { longueurLibre: s * r.longueurLibre }),
   };
 }
 

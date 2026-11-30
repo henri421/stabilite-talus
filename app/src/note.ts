@@ -10,7 +10,7 @@ import { avertissement2eGeneration, avertissementAnnexeLu, type ElementNote, typ
 import { choixDeMethode, type Calcul, type Resultat } from './form';
 import { coupe, vueGouvernante } from './dessin';
 import { phrase, ponctuer, textes } from './textes';
-import { blocEntrees, blocsResultat } from './vue';
+import { blocEntrees, blocsRenforts, blocsResultat } from './vue';
 import { VERSION_OUTIL } from './version';
 
 type Section = 'geometrie' | 'materiaux' | 'hypotheses' | 'charges';
@@ -47,7 +47,7 @@ const bloc = (titre: string, lignes: LigneResultat[], note: string | null = null
 function sectionDe(symbole: string): Section {
   const s = textes().entrees.symboles;
   if (symbole === s.profil || symbole === s.cercle || symbole === s.surface || symbole === s.coteLimite) return 'geometrie';
-  if (symbole.startsWith(`${s.couche} `) || symbole.startsWith(`${s.region} `)) return 'materiaux';
+  if (symbole.startsWith(`${s.couche} `) || symbole.startsWith(`${s.region} `) || symbole.startsWith(`${s.renfort} `)) return 'materiaux';
   if (symbole.startsWith(`${s.bande} `)) return 'charges';
   return 'hypotheses';
 }
@@ -171,6 +171,7 @@ export function noteDuCalcul(
       charges: charges.length > 0 ? [bloc(titre, charges)] : [{ type: 'texte', texte: n.aucuneCharge }],
       calculs: [
         ...detail.map((b): ElementNote => ({ type: 'bloc', bloc: b })),
+        ...blocsRenforts(calcul, r).map((b): ElementNote => ({ type: 'bloc', bloc: b })),
         ...blocsCoefficients(r),
         ...blocLambda(r),
         ...blocHauteurCritique(r),
