@@ -7,7 +7,7 @@
  */
 
 import { avertissement2eGeneration, avertissementAnnexeLu, type ElementNote, type LigneResultat, type NoteDeCalcul, type VerificationNote, nombreAffiche } from 'aedificium-ui';
-import type { Calcul, Resultat } from './form';
+import { choixDeMethode, type Calcul, type Resultat } from './form';
 import { coupe, vueGouvernante } from './dessin';
 import { phrase, ponctuer, textes } from './textes';
 import { blocEntrees, blocsResultat } from './vue';
@@ -111,6 +111,27 @@ function blocsCoefficients(r: Resultat): ElementNote[] {
   });
 }
 
+/**
+ * Les hypotheses de la note : la premiere decrit Bishop ; elle est remplacee par celle de la methode retenue.
+ */
+function hypothesesDe(calcul: Calcul, hypotheses: string[]): string[] {
+  const choix = choixDeMethode(calcul.donnees);
+  if (choix === 'bishop') return hypotheses;
+  return [textes().note.methodesHypothese[choix], ...hypotheses.slice(1)];
+}
+
+/** Facteur lambda par combinaison, pour Spencer et Morgenstern-Price seulement (lambda null sinon). */
+function blocLambda(r: Resultat): ElementNote[] {
+  if (r.caracteristique.resultat.lambda === null) return [];
+  const t = textes().note.lambda;
+  const lignes: LigneResultat[] = r.combinaisons.map((c) => ({
+    symbole: 'λ',
+    libelle: ponctuer(phrase(c.nom)),
+    valeur: c.resultat.lambda === null ? textes().vue.nonCalculable : nombreAffiche(c.resultat.lambda, 4),
+  }));
+  return [bloc(ponctuer(t.titre), lignes, t.libelle)];
+}
+
 /** Note du calcul courant, sans verdict global. */
 export function noteDuCalcul(
   calcul: Calcul,
@@ -145,12 +166,13 @@ export function noteDuCalcul(
       materiaux: [bloc(titre, lignes('materiaux'))],
       hypotheses: [
         bloc(titre, lignes('hypotheses')),
-        { type: 'liste', items: [phrase(r.profil), ...n.hypotheses] },
+        { type: 'liste', items: [phrase(r.profil), ...hypothesesDe(calcul, n.hypotheses)] },
       ],
       charges: charges.length > 0 ? [bloc(titre, charges)] : [{ type: 'texte', texte: n.aucuneCharge }],
       calculs: [
         ...detail.map((b): ElementNote => ({ type: 'bloc', bloc: b })),
         ...blocsCoefficients(r),
+        ...blocLambda(r),
         ...blocHauteurCritique(r),
       ],
     },

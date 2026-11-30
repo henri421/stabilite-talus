@@ -23,6 +23,10 @@ import { textes } from './textes';
 
 export type Generation = '1re' | '2e';
 
+/** Methode des tranches saisie : Bishop, Spencer, Morgenstern-Price (f constante ou demi-sinus), Janbu. */
+export type ChoixMethode = 'bishop' | 'spencer' | 'mp-constante' | 'mp-demi-sinus' | 'janbu';
+export const CHOIX_METHODE: readonly ChoixMethode[] = ['bishop', 'spencer', 'mp-constante', 'mp-demi-sinus', 'janbu'];
+
 /** Un point saisi, en texte (virgule decimale acceptee). */
 export interface PointSaisi {
   x: string;
@@ -78,6 +82,8 @@ export interface Saisie {
   planBeta: string;
   /** Cote de l'eau libre devant le talus (m) ; vide, sans eau libre. */
   eauLibre: string;
+  /** Methode des tranches ; Bishop simplifie par defaut. */
+  methode: ChoixMethode;
 }
 
 export interface Calcul {
@@ -164,10 +170,35 @@ export function saisieParDefaut(): Saisie {
     planDepart: '15',
     planBeta: '',
     eauLibre: '',
+    methode: 'bishop',
   };
 }
 
 class Refus extends Error {}
+
+/** Methode et fonction du noyau pour un choix ; Bishop ne passe rien (comportement d'avant B5a). */
+export function methodeDonnees(c: ChoixMethode): Pick<DonneesTalus, 'methode' | 'fonction'> {
+  switch (c) {
+    case 'spencer':
+      return { methode: 'spencer' };
+    case 'janbu':
+      return { methode: 'janbu' };
+    case 'mp-constante':
+      return { methode: 'morgenstern-price', fonction: 'constante' };
+    case 'mp-demi-sinus':
+      return { methode: 'morgenstern-price', fonction: 'demi-sinus' };
+    default:
+      return {};
+  }
+}
+
+/** Choix affiche pour des donnees du noyau : l'inverse de `methodeDonnees`. */
+export function choixDeMethode(d: DonneesTalus): ChoixMethode {
+  if (d.methode === 'spencer') return 'spencer';
+  if (d.methode === 'janbu') return 'janbu';
+  if (d.methode === 'morgenstern-price') return d.fonction === 'constante' ? 'mp-constante' : 'mp-demi-sinus';
+  return 'bishop';
+}
 
 /** Lit un nombre, ou refuse en nommant le contexte (liste, rang, couche, champ). */
 function nb(brut: string, contexte: string): number {
@@ -276,6 +307,7 @@ export function lireSaisie(s: Saisie): Lecture {
       bandes,
       cercle,
       coteLimite,
+      ...methodeDonnees(s.methode),
     };
     return { ok: true, calcul: { donnees, Fmin, plan, eauLibre, hauteurCritique: s.hauteurCritique } };
   } catch (e) {
@@ -489,5 +521,6 @@ export function relire(contenu: string): Saisie {
     planDepart: texteOu(brut.planDepart, d.planDepart),
     planBeta: texteOu(brut.planBeta, d.planBeta),
     eauLibre: texteOu(brut.eauLibre, d.eauLibre),
+    methode: choixOu(brut.methode, CHOIX_METHODE, d.methode),
   };
 }

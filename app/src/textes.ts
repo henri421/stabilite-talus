@@ -32,6 +32,14 @@ const FR = {
     approcheImposee: 'imposée par la norme',
     risque: 'Risque',
     classe: 'Classe de conséquences',
+    methode: 'Méthode des tranches',
+    methodes: {
+      bishop: 'Bishop simplifié',
+      spencer: 'Spencer',
+      'mp-constante': 'Morgenstern-Price, f constante',
+      'mp-demi-sinus': 'Morgenstern-Price, f demi-sinus',
+      janbu: 'Janbu simplifié',
+    },
     profilNormatif: 'Profil normatif',
     generations: { '1re': '1re génération', '2e': '2e génération' },
     risques: { faible: 'faible', normal: 'normal', eleve: 'élevé' },
@@ -48,6 +56,7 @@ const FR = {
       risque: 'risque',
       profilNormatif: 'profil normatif',
       classe: 'classe',
+      methode: 'méthode',
     },
   },
   refus: {
@@ -178,6 +187,14 @@ const FR = {
       global: { nom: 'Glissement plan, coefficient de sécurité global', clause: 'F ≥ Fmin' },
     },
     coefficients: 'Coefficients partiels',
+    lambda: { titre: 'Forces inter-tranches : facteur λ', libelle: 'Spencer : tan θ ; Morgenstern-Price : λ' },
+    /** Remplace la premiere hypothese (Bishop) quand une autre methode est retenue. */
+    methodesHypothese: {
+      spencer: 'Spencer : forces inter-tranches parallèles, équilibre des forces et des moments ; F itéré.',
+      'mp-constante': 'Morgenstern-Price, f(x) constante : forces inter-tranches X = λ E, équilibre des forces et des moments.',
+      'mp-demi-sinus': 'Morgenstern-Price, f(x) demi-sinus : X = λ f(x) E, équilibre des forces et des moments.',
+      janbu: 'Janbu simplifié : équilibre des forces seul, forces inter-tranches verticales nulles, sans facteur de correction f0.',
+    },
     hypotheses: [
       'Bishop simplifié : F itéré jusqu’à une variation inférieure à 10⁻⁷, 200 itérations au plus.',
       'Poids volumique de l’eau γw = 9,81 kN/m³ ; pression u = γw × hauteur d’eau au-dessus de la base, sans coefficient.',
@@ -229,6 +246,14 @@ const EN: Textes = {
     approcheImposee: 'set by the standard',
     risque: 'Risk',
     classe: 'Consequence class',
+    methode: 'Slice method',
+    methodes: {
+      bishop: 'Simplified Bishop',
+      spencer: 'Spencer',
+      'mp-constante': 'Morgenstern-Price, f constant',
+      'mp-demi-sinus': 'Morgenstern-Price, f half-sine',
+      janbu: 'Simplified Janbu',
+    },
     profilNormatif: 'Normative profile',
     generations: { '1re': '1st generation', '2e': '2nd generation' },
     risques: { faible: 'low', normal: 'normal', eleve: 'high' },
@@ -244,6 +269,7 @@ const EN: Textes = {
       risque: 'risk',
       profilNormatif: 'normative profile',
       classe: 'class',
+      methode: 'method',
     },
   },
   refus: {
@@ -372,6 +398,14 @@ const EN: Textes = {
       global: { nom: 'Plane sliding, global safety factor', clause: 'F ≥ Fmin' },
     },
     coefficients: 'Partial factors',
+    lambda: { titre: 'Inter-slice forces: factor λ', libelle: 'Spencer: tan θ; Morgenstern-Price: λ' },
+    /** Replaces the first assumption (Bishop) when another method is chosen. */
+    methodesHypothese: {
+      spencer: 'Spencer: parallel inter-slice forces, equilibrium of forces and moments; F iterated.',
+      'mp-constante': 'Morgenstern-Price, f(x) constant: inter-slice forces X = λ E, equilibrium of forces and moments.',
+      'mp-demi-sinus': 'Morgenstern-Price, f(x) half-sine: X = λ f(x) E, equilibrium of forces and moments.',
+      janbu: 'Simplified Janbu: force equilibrium only, zero vertical inter-slice forces, without correction factor f0.',
+    },
     hypotheses: [
       'Simplified Bishop: F iterated until a change below 10⁻⁷, 200 iterations at most.',
       'Unit weight of water γw = 9.81 kN/m³; water pressure u = γw × height of water above the base, without factor.',

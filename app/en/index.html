@@ -184,6 +184,20 @@
               </label>
             </div>
             <label>
+              <span>Slice method</span>
+              <select data-champ="methode">
+                <option value="bishop">Simplified Bishop</option>
+                <option value="spencer">Spencer</option>
+                <option value="mp-constante">Morgenstern-Price, f constant</option>
+                <option value="mp-demi-sinus">Morgenstern-Price, f half-sine</option>
+                <option value="janbu">Simplified Janbu</option>
+              </select>
+            </label>
+            <p class="note">
+              Simplified Bishop by default. Spencer and Morgenstern-Price also satisfy moment equilibrium and give a
+              factor λ; simplified Janbu satisfies force equilibrium only.
+            </p>
+            <label>
               <span>Required global factor F<sub>min</sub> (optional)</span>
               <input type="text" inputmode="decimal" data-champ="Fmin" placeholder="1.5" />
             </label>

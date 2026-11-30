@@ -5,7 +5,7 @@
  */
 
 import { type BlocResultat, echapper, nombreAffiche, notationHtml, tauxAffiche } from 'aedificium-ui';
-import type { Calcul, Resultat } from './form';
+import { choixDeMethode, type Calcul, type Resultat } from './form';
 import { phrase, ponctuer, textes } from './textes';
 
 type Combinaison = Resultat['combinaisons'][number];
@@ -300,6 +300,7 @@ export function blocEntrees(calcul: Calcul): BlocResultat {
   } else {
     ligne(S.coteLimite, t.coteLimite, d.coteLimite === undefined ? t.aucune : `${aff(d.coteLimite, 2)} m`);
   }
+  ligne(S.methode, t.methode, t.methodes[choixDeMethode(d)]);
 
   ligne(t.symboleGeneration, t.generation, t.generations[d.generation]);
   if (d.generation === '1re') {

@@ -184,6 +184,20 @@
               </label>
             </div>
             <label>
+              <span>Méthode des tranches</span>
+              <select data-champ="methode">
+                <option value="bishop">Bishop simplifié</option>
+                <option value="spencer">Spencer</option>
+                <option value="mp-constante">Morgenstern-Price, f constante</option>
+                <option value="mp-demi-sinus">Morgenstern-Price, f demi-sinus</option>
+                <option value="janbu">Janbu simplifié</option>
+              </select>
+            </label>
+            <p class="note">
+              Bishop simplifié par défaut. Spencer et Morgenstern-Price satisfont aussi l’équilibre des moments et donnent
+              un facteur λ ; Janbu simplifié ne satisfait que l’équilibre des forces.
+            </p>
+            <label>
               <span>Coefficient global requis F<sub>min</sub> (facultatif)</span>
               <input type="text" inputmode="decimal" data-champ="Fmin" placeholder="1,5" />
             </label>

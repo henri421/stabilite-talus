@@ -28,6 +28,8 @@ import type {
   CombinaisonStabilite,
   CoucheTalus,
   DonneesBishop,
+  FonctionInterTranches,
+  MethodeStabilite,
   Point,
   ResultatCercle,
   Risque,
@@ -67,6 +69,10 @@ export interface DonneesTalus {
   /** Cercle impose ; null : recherche du cercle critique pour chaque combinaison. */
   cercle: Cercle | null;
   coteLimite?: number;
+  /** Methode des tranches ; absent : Bishop simplifie (comme avant B5a). */
+  methode?: MethodeStabilite;
+  /** Fonction f(x) inter-tranches, Morgenstern-Price seulement ; absent : demi-sinus. */
+  fonction?: FonctionInterTranches;
 }
 
 export interface ResultatCombinaison {
@@ -103,6 +109,14 @@ function versCouche(c: CoucheSaisie): CoucheTalus {
     return { ...commun, phi: c.phiDeg === undefined ? undefined : (c.phiDeg * Math.PI) / 180, c: c.c };
   }
   return { ...commun, cu: c.cu };
+}
+
+/** Methode et fonction passees au noyau seulement si elles sont saisies : absentes, Bishop d'avant B5a. */
+function methodeDe(d: DonneesTalus): { methode?: MethodeStabilite; fonction?: FonctionInterTranches } {
+  return {
+    ...(d.methode === undefined ? {} : { methode: d.methode }),
+    ...(d.fonction === undefined ? {} : { fonction: d.fonction }),
+  };
 }
 
 /** Profil de coefficients et combinaisons de stabilite generale. Leve si l'approche est refusee. */
@@ -175,6 +189,7 @@ export function verifierTalus(d: DonneesTalus): ResultatTalus {
     bandes: d.bandes,
     combinaison,
     nbTranches: NB_TRANCHES,
+    ...methodeDe(d),
   });
 
   const alertes: string[] = [];
@@ -225,6 +240,7 @@ export function facteurCaracteristique(d: DonneesTalus): number {
     bandes: d.bandes,
     combinaison: combinaisonCaracteristique(),
     nbTranches: NB_TRANCHES,
+    ...methodeDe(d),
   };
   return solution(donnees, d.cercle, d.coteLimite).resultat.F;
 }
