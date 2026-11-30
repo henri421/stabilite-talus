@@ -70,5 +70,8 @@ export default defineConfig({
   test: {
     root: '.',
     exclude: ['**/node_modules/**', '**/dist/**', '.worktrees/**'],
+    // Les recherches de surfaces (blocs, entree-sortie) chargent la suite : les tests de l'app
+    // depassaient les 5 s par defaut quand tout tourne en parallele.
+    testTimeout: 20000,
   },
 });

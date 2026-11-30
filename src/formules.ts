@@ -91,6 +91,31 @@ function court(source: string): string {
 }
 
 const CLAUSES = { '1re': '§11.5.1', '2e': 'EN 1997-3 §4.6.3' };
+const TYPE_SURFACE: Record<'entree-sortie' | 'blocs' | 'polyligne', string> = {
+  'entree-sortie': 'entrée-sortie',
+  blocs: 'blocs',
+  polyligne: 'polyligne imposée',
+};
+const TYPE_RENFORT: Record<'geosynthetique' | 'clou' | 'tirant', string> = { geosynthetique: 'géosynthétique', clou: 'clou', tirant: 'tirant' };
+const GOUVERNE: Record<'rupture' | 'arrachement-stable' | 'arrachement-tete', string> = {
+  rupture: 'la rupture gouverne',
+  'arrachement-stable': 'l’arrachement côté stable gouverne',
+  'arrachement-tete': 'l’arrachement côté parement et tête gouverne',
+};
+
+/** Methode des tranches, en clair (Morgenstern-Price : sa fonction f(x), demi-sinus par defaut). */
+function nomMethode(d: DonneesTalus): string {
+  switch (d.methode) {
+    case 'spencer':
+      return 'Spencer';
+    case 'janbu':
+      return 'Janbu simplifié';
+    case 'morgenstern-price':
+      return `Morgenstern-Price, f(x) ${d.fonction === 'constante' ? 'constante' : 'demi-sinus'}`;
+    default:
+      return 'Bishop simplifié';
+  }
+}
 const CLAUSE_PLAN = 'glissement plan';
 const CLAUSE_GLOBAL = 'F ≥ Fmin';
 
@@ -112,12 +137,10 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
     geometrie.push(donnee(`Abscisse du profil, point ${i + 1}`, 'x', `x_pro_${i + 1}`, p.x, 'm'));
     geometrie.push(donnee(`Cote du profil, point ${i + 1}`, 'y', `y_pro_${i + 1}`, p.y, 'm'));
   });
-  if (d.cercle !== null) {
-    geometrie.push(donnee('Cercle imposé, abscisse du centre', 'x_c', 'x_c_imp', d.cercle.xc, 'm'));
-    geometrie.push(donnee('Cercle imposé, ordonnée du centre', 'y_c', 'y_c_imp', d.cercle.yc, 'm'));
-    geometrie.push(donnee('Cercle imposé, rayon', 'R', 'R_imp', d.cercle.R, 'm'));
-  } else if (d.surface !== undefined) {
+  // La surface saisie prime sur le cercle, comme dans le noyau.
+  if (d.surface !== undefined) {
     const s = d.surface;
+    geometrie.push(texte('Type de surface', TYPE_SURFACE[s.type]));
     if (s.type === 'polyligne') {
       s.points.forEach((p, i) => {
         geometrie.push(donnee(`Surface polyligne, point ${i + 1}`, 'x', `x_pl_${i + 1}`, p.x, 'm'));
@@ -130,6 +153,10 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
       geometrie.push(donnee('Surface, sortie, abscisse maxi', 'x', 'x_sor_max', s.xSortie[1], 'm'));
       if (s.type === 'blocs') geometrie.push(donnee('Surface, nombre de segments', 'n', 'n_seg', s.segments, '-'));
     }
+  } else if (d.cercle !== null) {
+    geometrie.push(donnee('Cercle imposé, abscisse du centre', 'x_c', 'x_c_imp', d.cercle.xc, 'm'));
+    geometrie.push(donnee('Cercle imposé, ordonnée du centre', 'y_c', 'y_c_imp', d.cercle.yc, 'm'));
+    geometrie.push(donnee('Cercle imposé, rayon', 'R', 'R_imp', d.cercle.R, 'm'));
   } else if (d.coteLimite === undefined) {
     geometrie.push(texte('Cote limite de recherche', 'aucune'));
   } else {
@@ -152,6 +179,43 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
     }
   });
 
+  // Polygones de materiau : absents, aucun groupe (classeur d'avant B5c).
+  const regionsLignes: LigneDonneeXlsx[] = [];
+  (d.regions ?? []).forEach((g, i) => {
+    const n = i + 1;
+    const c = g.couche;
+    regionsLignes.push(texte(`Nom, région ${n}`, c.nom));
+    regionsLignes.push(texte(`Comportement, région ${n}`, c.drainage === 'draine' ? 'drainée' : 'non drainée'));
+    regionsLignes.push(donnee(`Poids volumique, région ${n}`, 'γ', `gamma_reg_${n}`, c.gamma, 'kN/m³'));
+    regionsLignes.push(donnee(`Poids volumique saturé, région ${n}`, 'γ_sat', `gamma_sat_reg_${n}`, c.gammaSat, 'kN/m³'));
+    if (c.drainage === 'draine') {
+      if (c.phiDeg !== undefined) regionsLignes.push(donnee(`Angle de frottement, région ${n}`, 'φ′_k', `phi_reg_${n}`, c.phiDeg, '°'));
+      if (c.c !== undefined) regionsLignes.push(donnee(`Cohésion effective, région ${n}`, 'c′_k', `c_reg_${n}`, c.c, 'kPa'));
+    } else if (c.cu !== undefined) {
+      regionsLignes.push(donnee(`Cohésion non drainée, région ${n}`, 'c_u,k', `cu_reg_${n}`, c.cu, 'kPa'));
+    }
+    g.contour.forEach((p, j) => {
+      regionsLignes.push(donnee(`Région ${n}, sommet ${j + 1}`, 'x', `x_reg_${n}_${j + 1}`, p.x, 'm'));
+      regionsLignes.push(donnee(`Région ${n}, sommet ${j + 1}`, 'y', `y_reg_${n}_${j + 1}`, p.y, 'm'));
+    });
+  });
+
+  // Renforts generaux : absents, aucun groupe.
+  const renfortsLignes: LigneDonneeXlsx[] = [];
+  (d.renforts ?? []).forEach((g, i) => {
+    const n = i + 1;
+    renfortsLignes.push(texte(`Type, renfort ${n}`, TYPE_RENFORT[g.type]));
+    renfortsLignes.push(donnee(`Tête, abscisse, renfort ${n}`, 'x_0', `x0_ren_${n}`, g.x0, 'm'));
+    renfortsLignes.push(donnee(`Tête, cote, renfort ${n}`, 'y_0', `y0_ren_${n}`, g.y0, 'm'));
+    renfortsLignes.push(donnee(`Longueur, renfort ${n}`, 'L', `L_ren_${n}`, g.L, 'm'));
+    renfortsLignes.push(donnee(`Inclinaison sous l’horizontale, renfort ${n}`, 'α', `incl_ren_${n}`, g.inclinaison, '°'));
+    renfortsLignes.push(texte(`Sens, renfort ${n}`, g.sens === 1 ? 'vers les x croissants' : 'vers les x décroissants'));
+    renfortsLignes.push(donnee(`Rupture en traction, renfort ${n}`, 'R_t', `Rt_ren_${n}`, g.Rt, 'kN/m'));
+    renfortsLignes.push(donnee(`Arrachement par mètre ancré, renfort ${n}`, 'r_po', `rpo_ren_${n}`, g.rpo, 'kN/m par m'));
+    if (g.longueurLibre !== undefined) renfortsLignes.push(donnee(`Longueur libre, renfort ${n}`, 'L_libre', `Llibre_ren_${n}`, g.longueurLibre, 'm'));
+    if (g.Rtete !== undefined && fini(g.Rtete)) renfortsLignes.push(donnee(`Résistance en tête, renfort ${n}`, 'R_tête', `Rtete_ren_${n}`, g.Rtete, 'kN/m'));
+  });
+
   const hypotheses: LigneDonneeXlsx[] = [];
   if (d.piezo !== null) {
     d.piezo.forEach((p, i) => {
@@ -170,6 +234,7 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
     hypotheses.push(texte('Classe de conséquences', d.cc));
   }
   hypotheses.push(texte('Profil de coefficients', r.profil));
+  if (d.methode !== undefined) hypotheses.push(texte('Méthode des tranches', nomMethode(d)));
   if (Fmin !== null) hypotheses.push(donnee('Facteur de sécurité global minimal', 'F_min', 'F_min', Fmin, '-'));
 
   const charges: LigneDonneeXlsx[] = [];
@@ -192,8 +257,10 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
   const donnees: GroupeXlsx<LigneDonneeXlsx>[] = [
     { titre: 'Géométrie', lignes: geometrie },
     { titre: 'Matériaux', lignes: materiaux },
+    ...(regionsLignes.length > 0 ? [{ titre: 'Matériaux en polygones', lignes: regionsLignes }] : []),
     { titre: 'Hypothèses', lignes: hypotheses },
     ...(charges.length > 0 ? [{ titre: 'Charges', lignes: charges }] : []),
+    ...(renfortsLignes.length > 0 ? [{ titre: 'Renforts généraux', lignes: renfortsLignes }] : []),
     ...(glissement.length > 0 ? [{ titre: 'Glissement plan', lignes: glissement }] : []),
   ];
 
@@ -249,6 +316,13 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
     if (gRe !== undefined) lignes.push(ligne('Coefficient γ_R;e', 'γ_R;e', `gamma_Re_${s}`, gRe, '-', 2));
     verifierTaux(c.nom, i + 1, gRe, `F_d_${s}`, c.F, c.taux, clause, `taux_${s}`, lignes);
     lignes.push(...surface(c.cercle, c.polyligne, s), ...tranches(c.resultat, s));
+    // Spencer et Morgenstern-Price : facteur lambda ; renforts generaux coupes : effort retenu et ce qui gouverne.
+    if (c.resultat.lambda !== null && fini(c.resultat.lambda)) {
+      lignes.push(ligne('Paramètre λ des tranches (Spencer : tan θ ; Morgenstern-Price : λ)', 'λ', `lambda_${s}`, c.resultat.lambda, '-', 3));
+    }
+    for (const f of c.resultat.renfortsGeneraux) {
+      if (fini(f.T)) lignes.push(ligne(`Effort retenu, renfort ${f.indice + 1} : ${GOUVERNE[f.gouverne]}`, 'T', `T_ren_${s}_${f.indice + 1}`, f.T, 'kN/m', 1));
+    }
     calcul.push({ titre: `Combinaison ${c.nom}`, lignes });
   });
 

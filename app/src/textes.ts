@@ -735,7 +735,52 @@ const EXACTES: Record<string, string> = {
   'Facteur de sécurité du talus saisi': 'Safety factor of the slope entered',
   'Facteur visé': 'Target factor',
   'Hauteur critique': 'Critical height',
+  // Classeur Excel, etape 15 : surface, methode, polygones et renforts generaux.
+  'Matériaux en polygones': 'Materials in polygons',
+  'Renforts généraux': 'General reinforcements',
+  'Type de surface': 'Surface type',
+  'entrée-sortie': 'entry-exit',
+  blocs: 'blocks',
+  'polyligne imposée': 'imposed polyline',
+  'Méthode des tranches': 'Slice method',
+  'Bishop simplifié': 'Simplified Bishop',
+  'Janbu simplifié': 'Simplified Janbu',
+  'Morgenstern-Price, f(x) constante': 'Morgenstern-Price, f(x) constant',
+  'Morgenstern-Price, f(x) demi-sinus': 'Morgenstern-Price, f(x) half-sine',
+  'Paramètre λ des tranches (Spencer : tan θ ; Morgenstern-Price : λ)': 'Slice parameter λ (Spencer: tan θ; Morgenstern-Price: λ)',
+  géosynthétique: 'geosynthetic',
+  clou: 'nail',
+  tirant: 'tie-back',
+  'vers les x croissants': 'toward increasing x',
+  'vers les x décroissants': 'toward decreasing x',
   ...MOTIFS_EN,
+};
+
+/** Libelles du classeur pour les renforts et les polygones, par nom de grandeur (numero ajoute). */
+const LIBELLES_RENFORT_EN: Record<string, string> = {
+  Type: 'Type',
+  Sens: 'Direction',
+  'Tête, abscisse': 'Head, abscissa',
+  'Tête, cote': 'Head, ordinate',
+  Longueur: 'Length',
+  'Inclinaison sous l’horizontale': 'Inclination below the horizontal',
+  'Rupture en traction': 'Tensile rupture',
+  'Arrachement par mètre ancré': 'Pull-out per metre anchored',
+  'Longueur libre': 'Free length',
+  'Résistance en tête': 'Head resistance',
+};
+const LIBELLES_REGION_EN: Record<string, string> = {
+  Comportement: 'Behaviour',
+  'Poids volumique saturé': 'Saturated unit weight',
+  'Poids volumique': 'Unit weight',
+  'Angle de frottement': 'Friction angle',
+  'Cohésion effective': 'Effective cohesion',
+  'Cohésion non drainée': 'Undrained cohesion',
+};
+const GOUVERNE_EN: Record<string, string> = {
+  'la rupture gouverne': 'rupture governs',
+  'l’arrachement côté stable gouverne': 'pull-out on the stable side governs',
+  'l’arrachement côté parement et tête gouverne': 'pull-out at the face and head governs',
 };
 
 /**
@@ -817,6 +862,21 @@ const REGLES: [RegExp, (_m: string, ...g: string[]) => string][] = [
   [
     /^NBN EN 1997-1 ANB:2022, risque (faible|normal|élevé), DA1 imposée$/,
     (_m, r) => `NBN EN 1997-1 ANB:2022, ${RISQUE_EN[r]}, DA1 imposed`,
+  ],
+  // Classeur Excel, etape 15 : polygones et renforts numerotes, effort retenu et ce qui gouverne.
+  [/^Nom, région (\d+)$/, (_m, n) => `Name, region ${n}`],
+  [
+    /^(Comportement|Poids volumique saturé|Poids volumique|Angle de frottement|Cohésion effective|Cohésion non drainée), région (\d+)$/,
+    (_m, champ, n) => `${LIBELLES_REGION_EN[champ]}, region ${n}`,
+  ],
+  [/^Région (\d+), sommet (\d+)$/, (_m, n, j) => `Region ${n}, vertex ${j}`],
+  [
+    /^(Type|Sens|Tête, abscisse|Tête, cote|Longueur|Inclinaison sous l’horizontale|Rupture en traction|Arrachement par mètre ancré|Longueur libre|Résistance en tête), renfort (\d+)$/,
+    (_m, champ, n) => `${LIBELLES_RENFORT_EN[champ]}, reinforcement ${n}`,
+  ],
+  [
+    /^Effort retenu, renfort (\d+) : (.+)$/,
+    (_m, n, gouverne) => `Force carried, reinforcement ${n}: ${GOUVERNE_EN[gouverne] ?? gouverne}`,
   ],
   // Classeur Excel : libelles numerotes et titres portant un nom de combinaison.
   [
