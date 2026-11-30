@@ -25,6 +25,8 @@ import {
   avertissementAnnexeLu,
 } from 'aedificium-ui';
 import {
+  CHOIX_MODE_CERCLE,
+  type ModeCercle,
   lireSaisie,
   nappeHorizontale,
   relire,
@@ -64,6 +66,7 @@ const zones = {
   erreur: exige<HTMLElement>('[data-role="erreur"]'),
   profil: exige<HTMLElement>('[data-role="profil"]'),
   piezo: exige<HTMLElement>('[data-role="piezo"]'),
+  polyligne: exige<HTMLElement>('[data-role="polyligne"]'),
   bandes: exige<HTMLElement>('[data-role="bandes"]'),
   couches: exige<HTMLElement>('[data-role="couches"]'),
   vues: exige<HTMLElement>('[data-role="vues"]'),
@@ -137,6 +140,8 @@ function ecrireSaisie(): void {
     const cle = e.dataset.champ;
     if (cle === undefined) continue;
     const v = (saisie as unknown as Racine)[cle];
+    // Une liste (polyligne) se dessine dans sa zone : son marquage `data-champ` ne recoit pas de valeur.
+    if (Array.isArray(v)) continue;
     if (e instanceof HTMLInputElement && e.type === 'checkbox') e.checked = v === true;
     else e.value = String(v);
   }
@@ -144,7 +149,13 @@ function ecrireSaisie(): void {
   ajusterAffichage();
 }
 
-function ligneDePoint(liste: 'profil' | 'piezo', p: PointSaisi, i: number): string {
+/** Liste de points d'apres le nom porte par la ligne (profil par defaut). */
+function listeDePoints(nom: string | undefined): PointSaisi[] {
+  if (nom === 'piezo') return saisie.piezo;
+  return nom === 'polyligne' ? saisie.polyligne : saisie.profil;
+}
+
+function ligneDePoint(liste: 'profil' | 'piezo' | 'polyligne', p: PointSaisi, i: number): string {
   const t = textes().page;
   const cellule = (coord: 'x' | 'y'): string =>
     `<td><input type="text" inputmode="decimal" data-liste="${liste}" data-index="${i}" data-coord="${coord}" value="${echapper(p[coord])}" aria-label="${coord}, point ${i + 1}" /></td>`;
@@ -188,6 +199,7 @@ function blocCouche(c: CoucheSaisie, i: number): string {
 function dessinerListes(): void {
   zones.profil.innerHTML = saisie.profil.map((p, i) => ligneDePoint('profil', p, i)).join('');
   zones.piezo.innerHTML = saisie.piezo.map((p, i) => ligneDePoint('piezo', p, i)).join('');
+  zones.polyligne.innerHTML = saisie.polyligne.map((p, i) => ligneDePoint('polyligne', p, i)).join('');
   zones.bandes.innerHTML = saisie.bandes.map((b, i) => ligneDeBande(b, i)).join('');
   zones.couches.innerHTML = saisie.couches.map((c, i) => blocCouche(c, i)).join('');
 }
@@ -304,7 +316,7 @@ function lireEdition(cible: EventTarget | null): void {
   const d = cible.dataset;
 
   if (d.coord !== undefined && d.index !== undefined) {
-    const liste = d.liste === 'piezo' ? saisie.piezo : saisie.profil;
+    const liste = listeDePoints(d.liste);
     const p = liste[Number(d.index)];
     if (p === undefined) return;
     if (d.coord === 'x') p.x = cible.value;
@@ -370,8 +382,8 @@ document.addEventListener('click', (evenement) => {
     return recalculer();
   }
 
-  if (d.cercle === 'recherche' || d.cercle === 'impose') {
-    saisie.modeCercle = d.cercle;
+  if (CHOIX_MODE_CERCLE.includes(d.cercle as ModeCercle)) {
+    saisie.modeCercle = d.cercle as ModeCercle;
     ajusterAffichage();
     return recalculer();
   }
@@ -398,13 +410,18 @@ document.addEventListener('click', (evenement) => {
     dessinerListes();
     return recalculer();
   }
+  if (action === 'ajouter-point-polyligne') {
+    saisie.polyligne.push(pointSuivant(saisie.polyligne));
+    dessinerListes();
+    return recalculer();
+  }
   if (action === 'ajouter-point-nappe') {
     saisie.piezo.push(pointSuivant(saisie.piezo));
     dessinerListes();
     return recalculer();
   }
   if (action === 'retirer-point') {
-    const liste = d.liste === 'piezo' ? saisie.piezo : saisie.profil;
+    const liste = listeDePoints(d.liste);
     const i = Number(d.index);
     if (Number.isInteger(i)) liste.splice(i, 1);
     dessinerListes();

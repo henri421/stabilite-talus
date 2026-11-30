@@ -116,6 +116,20 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
     geometrie.push(donnee('Cercle imposé, abscisse du centre', 'x_c', 'x_c_imp', d.cercle.xc, 'm'));
     geometrie.push(donnee('Cercle imposé, ordonnée du centre', 'y_c', 'y_c_imp', d.cercle.yc, 'm'));
     geometrie.push(donnee('Cercle imposé, rayon', 'R', 'R_imp', d.cercle.R, 'm'));
+  } else if (d.surface !== undefined) {
+    const s = d.surface;
+    if (s.type === 'polyligne') {
+      s.points.forEach((p, i) => {
+        geometrie.push(donnee(`Surface polyligne, point ${i + 1}`, 'x', `x_pl_${i + 1}`, p.x, 'm'));
+        geometrie.push(donnee(`Surface polyligne, point ${i + 1}`, 'y', `y_pl_${i + 1}`, p.y, 'm'));
+      });
+    } else {
+      geometrie.push(donnee('Surface, entrée, abscisse mini', 'x', 'x_ent_min', s.xEntree[0], 'm'));
+      geometrie.push(donnee('Surface, entrée, abscisse maxi', 'x', 'x_ent_max', s.xEntree[1], 'm'));
+      geometrie.push(donnee('Surface, sortie, abscisse mini', 'x', 'x_sor_min', s.xSortie[0], 'm'));
+      geometrie.push(donnee('Surface, sortie, abscisse maxi', 'x', 'x_sor_max', s.xSortie[1], 'm'));
+      if (s.type === 'blocs') geometrie.push(donnee('Surface, nombre de segments', 'n', 'n_seg', s.segments, '-'));
+    }
   } else if (d.coteLimite === undefined) {
     geometrie.push(texte('Cote limite de recherche', 'aucune'));
   } else {
@@ -196,6 +210,16 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
       ligne('Centre, ordonnée', 'y_c', `y_c_${s}`, c.yc, 'm', 2),
       ligne('Rayon', 'R', `R_${s}`, c.R, 'm', 2),
     ].filter((l) => fini(l.valeur));
+  // Surface sans cercle (blocs, polyligne) : ses sommets, figes.
+  const surface = (c: { xc: number; yc: number; R: number } | null, pl: { x: number; y: number }[] | null, s: string): LigneCalculXlsx[] => {
+    if (c !== null) return cercle(c, s);
+    return (pl ?? [])
+      .flatMap((p, i) => [
+        ligne(`Surface polyligne, point ${i + 1}`, 'x', `x_pl_${s}_${i + 1}`, p.x, 'm', 2),
+        ligne(`Surface polyligne, point ${i + 1}`, 'y', `y_pl_${s}_${i + 1}`, p.y, 'm', 2),
+      ])
+      .filter((l) => fini(l.valeur));
+  };
   const tranches = (res: ResultatTalus['caracteristique']['resultat'], s: string): LigneCalculXlsx[] =>
     [
       ligne('Moment moteur sur le cercle', 'M_dst', `M_dst_${s}`, res.momentMoteur, 'kN·m/m', 1),
@@ -224,7 +248,7 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
     if (fini(c.F)) lignes.push(ligne('Facteur de sécurité F_d', 'F_d', `F_d_${s}`, c.F, '-', 3));
     if (gRe !== undefined) lignes.push(ligne('Coefficient γ_R;e', 'γ_R;e', `gamma_Re_${s}`, gRe, '-', 2));
     verifierTaux(c.nom, i + 1, gRe, `F_d_${s}`, c.F, c.taux, clause, `taux_${s}`, lignes);
-    lignes.push(...cercle(c.cercle, s), ...tranches(c.resultat, s));
+    lignes.push(...surface(c.cercle, c.polyligne, s), ...tranches(c.resultat, s));
     calcul.push({ titre: `Combinaison ${c.nom}`, lignes });
   });
 
@@ -234,7 +258,7 @@ export function classeurTalus(d: DonneesTalus, r: ResultatClasseur, cartouche: C
     lignes: [
       ...(fini(k.F) ? [ligne('Facteur de sécurité F', 'F', 'F_k', k.F, '-', 3)] : []),
       ...(r.fellenius !== undefined && fini(r.fellenius) ? [ligne('Facteur de Fellenius', 'F_Fel', 'F_fel', r.fellenius, '-', 3)] : []),
-      ...cercle(k.cercle, 'k'),
+      ...surface(k.cercle, k.polyligne, 'k'),
       ...tranches(k.resultat, 'k'),
     ],
   });

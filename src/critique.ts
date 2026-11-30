@@ -33,7 +33,19 @@ export function talusSemblable(d: DonneesTalus, s: number): DonneesTalus {
     bandes: d.bandes.map((b) => ({ ...b, x0: s * b.x0, x1: s * b.x1 })),
     cercle: d.cercle === null ? null : { xc: s * d.cercle.xc, yc: cote(d.cercle.yc), R: s * d.cercle.R },
     ...(d.coteLimite === undefined ? {} : { coteLimite: cote(d.coteLimite) }),
+    ...(d.surface === undefined ? {} : { surface: surfaceDilatee(d.surface, s, pt) }),
   };
+}
+
+/** Surface saisie dilatee comme la coupe : plages d'abscisses en x, polyligne point par point. */
+function surfaceDilatee(
+  surface: NonNullable<DonneesTalus['surface']>,
+  s: number,
+  pt: (p: { x: number; y: number }) => { x: number; y: number }
+): NonNullable<DonneesTalus['surface']> {
+  if (surface.type === 'polyligne') return { type: 'polyligne', points: surface.points.map(pt) };
+  const plage = (r: [number, number]): [number, number] => [s * r[0], s * r[1]];
+  return { ...surface, xEntree: plage(surface.xEntree), xSortie: plage(surface.xSortie) };
 }
 
 /**

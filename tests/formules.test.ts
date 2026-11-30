@@ -57,9 +57,9 @@ describe('classeur : valeurs figees et verifications', () => {
     ctx.r.combinaisons.forEach((k, i) => {
       const s = String(i + 1);
       expect(valeur(c, `F_d_${s}`)).toBe(k.F);
-      expect(valeur(c, `x_c_${s}`)).toBe(k.cercle.xc);
-      expect(valeur(c, `y_c_${s}`)).toBe(k.cercle.yc);
-      expect(valeur(c, `R_${s}`)).toBe(k.cercle.R);
+      expect(valeur(c, `x_c_${s}`)).toBe(k.cercle!.xc);
+      expect(valeur(c, `y_c_${s}`)).toBe(k.cercle!.yc);
+      expect(valeur(c, `R_${s}`)).toBe(k.cercle!.R);
       expect(valeur(c, `M_dst_${s}`)).toBe(k.resultat.momentMoteur);
       expect(valeur(c, `W_tr_${s}`)).toBeCloseTo(k.resultat.tranches.reduce((a, t) => a + t.W, 0), 9);
       for (const n of ['F_d_', 'x_c_', 'y_c_', 'R_', 'M_dst_', 'W_tr_']) expect(formule(c, n + s)).toBeUndefined();

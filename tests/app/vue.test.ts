@@ -38,7 +38,7 @@ describe('verdicts', () => {
       expect(t).toContain(c.nom);
       expect(t).toContain(nombreAffiche(c.F, 3));
       expect(t).toContain(tauxAffiche(c.taux));
-      expect(t).toContain(nombreAffiche(c.cercle.R, 1));
+      expect(t).toContain(nombreAffiche(c.cercle!.R, 1));
     }
     expect(t.toLowerCase()).toContain('gouvern');
   });

@@ -159,6 +159,9 @@
             <div class="boutons">
               <button type="button" data-cercle="recherche" aria-pressed="true">Search for the critical</button>
               <button type="button" data-cercle="impose" aria-pressed="false">Impose</button>
+              <button type="button" data-cercle="entree-sortie" aria-pressed="false">Entry-exit</button>
+              <button type="button" data-cercle="blocs" aria-pressed="false">Blocks</button>
+              <button type="button" data-cercle="polyligne" aria-pressed="false">Imposed polyline</button>
             </div>
             <div data-si-cercle="recherche">
               <label>
@@ -182,6 +185,75 @@
                 <span>Radius R (m)</span>
                 <input type="text" inputmode="decimal" data-champ="R" />
               </label>
+            </div>
+            <div data-si-cercle="entree-sortie">
+              <label>
+                <span>Entry, x from (m)</span>
+                <input type="text" inputmode="decimal" data-champ="entreeDe" />
+              </label>
+              <label>
+                <span>Entry, x to (m)</span>
+                <input type="text" inputmode="decimal" data-champ="entreeA" />
+              </label>
+              <label>
+                <span>Exit, x from (m)</span>
+                <input type="text" inputmode="decimal" data-champ="sortieDe" />
+              </label>
+              <label>
+                <span>Exit, x to (m)</span>
+                <input type="text" inputmode="decimal" data-champ="sortieA" />
+              </label>
+              <p class="note">
+                The circle passes through a point of the entry range and a point of the exit range; its centre and radius
+                are searched. Any method applies.
+              </p>
+            </div>
+            <div data-si-cercle="blocs">
+              <label>
+                <span>Entry, x from (m)</span>
+                <input type="text" inputmode="decimal" data-champ="entreeDe" />
+              </label>
+              <label>
+                <span>Entry, x to (m)</span>
+                <input type="text" inputmode="decimal" data-champ="entreeA" />
+              </label>
+              <label>
+                <span>Exit, x from (m)</span>
+                <input type="text" inputmode="decimal" data-champ="sortieDe" />
+              </label>
+              <label>
+                <span>Exit, x to (m)</span>
+                <input type="text" inputmode="decimal" data-champ="sortieA" />
+              </label>
+              <label>
+                <span>Number of segments</span>
+                <select data-champ="segments">
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                </select>
+              </label>
+              <p class="note">
+                Block surface: a polyline of 2 or 3 segments, searched by perturbations between the two ranges. Spencer,
+                Morgenstern-Price or Janbu only: simplified Bishop assumes a circle.
+              </p>
+            </div>
+            <div data-si-cercle="polyligne">
+              <table class="points">
+                <thead>
+                  <tr>
+                    <th scope="col" class="n">x</th>
+                    <th scope="col" class="n">y</th>
+                    <th scope="col"><span class="clause">Remove</span></th>
+                  </tr>
+                </thead>
+                <tbody data-role="polyligne" data-champ="polyligne"></tbody>
+              </table>
+              <div class="boutons">
+                <button type="button" data-action="ajouter-point-polyligne">Add a point</button>
+              </div>
+              <p class="note">
+                Points from upstream to downstream, below the ground. Spencer, Morgenstern-Price or Janbu only.
+              </p>
             </div>
             <label>
               <span>Slice method</span>

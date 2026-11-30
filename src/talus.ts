@@ -12,12 +12,15 @@ conformite autre que taux <= 1 pour chaque combinaison, et ne propose ni cercle 
 */
 import {
   analyserCercle,
+  analyserSurface,
   combinaisonsStabilite1g,
   combinaisonsStabilite2g,
   profil1g,
   profil2g,
   profilAnb2022,
+  rechercherBlocs,
   rechercherCercleCritique,
+  rechercherEntreeSortie,
   type Profil1g,
 } from 'sol-ec7';
 import type {
@@ -39,6 +42,16 @@ import type {
 const GAMMA_W = 9.81;
 /** Nombre de tranches, le meme pour la recherche et pour le cercle rendu. */
 const NB_TRANCHES = 50;
+
+/**
+ * Surface de glissement saisie. Absente : cercle imposé ou recherche du cercle critique (comme avant B5b).
+ * Présente, elle prime sur `cercle` : entrée-sortie (cercle passant par une plage d'entrée et une de sortie),
+ * blocs (polyligne à 2 ou 3 segments, recherche), polyligne imposée.
+ */
+export type SurfaceSaisie =
+  | { type: 'entree-sortie'; xEntree: [number, number]; xSortie: [number, number] }
+  | { type: 'blocs'; xEntree: [number, number]; xSortie: [number, number]; segments: 2 | 3 }
+  | { type: 'polyligne'; points: Point[] };
 
 /** Couche saisie en degres, cotes de base du haut vers le bas. */
 export interface CoucheSaisie {
@@ -66,9 +79,11 @@ export interface DonneesTalus {
   couches: CoucheSaisie[];
   piezo: Point[] | null;
   bandes: Bande[];
-  /** Cercle impose ; null : recherche du cercle critique pour chaque combinaison. */
+  /** Cercle impose ; null : recherche du cercle critique pour chaque combinaison (sans `surface`). */
   cercle: Cercle | null;
   coteLimite?: number;
+  /** Surface saisie (B5b) ; absente : `cercle` comme avant. */
+  surface?: SurfaceSaisie;
   /** Methode des tranches ; absent : Bishop simplifie (comme avant B5a). */
   methode?: MethodeStabilite;
   /** Fonction f(x) inter-tranches, Morgenstern-Price seulement ; absent : demi-sinus. */
@@ -77,7 +92,10 @@ export interface DonneesTalus {
 
 export interface ResultatCombinaison {
   nom: string;
-  cercle: Cercle;
+  /** Cercle de la surface ; null pour les blocs et la polyligne. */
+  cercle: Cercle | null;
+  /** Polyligne de la surface (blocs, polyligne imposée) ; null pour un cercle. */
+  polyligne: Point[] | null;
   F: number;
   taux: number;
   conforme: boolean;
@@ -88,7 +106,12 @@ export interface ResultatTalus {
   /** Nom du profil de coefficients. */
   profil: string;
   /** Coefficients a 1, sans verdict ; le resultat porte les tranches, pour le dessin. */
-  caracteristique: { cercle: Cercle; F: number; resultat: Extract<ResultatCercle, { valide: true }> };
+  caracteristique: {
+    cercle: Cercle | null;
+    polyligne: Point[] | null;
+    F: number;
+    resultat: Extract<ResultatCercle, { valide: true }>;
+  };
   combinaisons: ResultatCombinaison[];
   gouvernant: string;
   tauxMax: number;
@@ -148,28 +171,64 @@ function combinaisonCaracteristique(): CombinaisonStabilite {
   };
 }
 
-type Solution = { cercle: Cercle; resultat: Extract<ResultatCercle, { valide: true }> };
+type Solution = {
+  cercle: Cercle | null;
+  polyligne: Point[] | null;
+  resultat: Extract<ResultatCercle, { valide: true }>;
+};
+
+/** Refus en francais : Bishop suppose un cercle ; blocs et polyligne passent par un autre calcul des tranches. */
+const MSG_BISHOP_SURFACE = 'Bishop simplifié suppose une surface circulaire : choisir Spencer, Morgenstern-Price ou Janbu.';
+
+/** Methode absente ou Bishop : la surface doit etre un cercle. */
+function bishopEnDefaut(d: DonneesTalus): boolean {
+  return d.methode === undefined || d.methode === 'bishop';
+}
+
+/** Surface saisie (entree-sortie, blocs, polyligne) : passe au moteur general. Leve si invalide. */
+function solutionSurface(donnees: DonneesBishop, s: SurfaceSaisie, d: DonneesTalus): Solution {
+  const nom = donnees.combinaison.nom;
+  if (s.type === 'polyligne') {
+    if (bishopEnDefaut(d)) throw new Error(MSG_BISHOP_SURFACE);
+    const r = analyserSurface(donnees, { points: s.points });
+    if (!r.valide) throw new Error(`La surface polyligne est invalide (${nom}) : ${r.motif}.`);
+    return { cercle: null, polyligne: s.points, resultat: r };
+  }
+  if (s.type === 'blocs') {
+    if (bishopEnDefaut(d)) throw new Error(MSG_BISHOP_SURFACE);
+    const b = rechercherBlocs(donnees, { xEntree: s.xEntree, xSortie: s.xSortie, segments: s.segments });
+    const critique = b.critique;
+    if (!critique.valide) throw new Error(`Aucune surface en blocs valide (${nom}) : ${critique.motif}.`);
+    return { cercle: null, polyligne: b.surface.points, resultat: critique };
+  }
+  const e = rechercherEntreeSortie(donnees, { xEntree: s.xEntree, xSortie: s.xSortie });
+  if (!e.valide) throw new Error(`Aucun cercle valide entre les plages d'entrée et de sortie (${nom}) : ${e.motif}.`);
+  if (e.cercle === null) throw new Error(`Aucun cercle valide entre les plages d'entrée et de sortie (${nom}).`);
+  return { cercle: e.cercle, polyligne: null, resultat: e };
+}
 
 /**
- * Stabilite sur le cercle impose (leve si invalide, avec le motif), ou sur le cercle
- * critique de la combinaison (leve si la recherche n'aboutit).
+ * Stabilite sur la surface saisie si elle existe, sinon sur le cercle impose (leve si invalide,
+ * avec le motif), ou sur le cercle critique de la combinaison (leve si la recherche n'aboutit).
  */
-function solution(donnees: DonneesBishop, imposé: Cercle | null, coteLimite: number | undefined): Solution {
+function solution(donnees: DonneesBishop, d: DonneesTalus): Solution {
+  if (d.surface !== undefined) return solutionSurface(donnees, d.surface, d);
+  const imposé = d.cercle;
   if (imposé) {
     const r = analyserCercle(donnees, imposé);
     if (!r.valide) {
       throw new Error(`Le cercle imposé est invalide (${donnees.combinaison.nom}) : ${r.motif}.`);
     }
-    return { cercle: imposé, resultat: r };
+    return { cercle: imposé, polyligne: null, resultat: r };
   }
-  const options = coteLimite === undefined ? {} : { coteLimite };
+  const options = d.coteLimite === undefined ? {} : { coteLimite: d.coteLimite };
   const t = rechercherCercleCritique(donnees, options);
   if (!t) {
     throw new Error(
       `Aucun cercle valide trouvé (${donnees.combinaison.nom}) : vérifier le profil, les couches et la cote limite.`
     );
   }
-  return { cercle: t.cercle, resultat: t.resultat };
+  return { cercle: t.cercle, polyligne: null, resultat: t.resultat };
 }
 
 /**
@@ -199,16 +258,17 @@ export function verifierTalus(d: DonneesTalus): ResultatTalus {
     }
   };
 
-  const caracteristique = solution(donnees(combinaisonCaracteristique()), d.cercle, d.coteLimite);
+  const caracteristique = solution(donnees(combinaisonCaracteristique()), d);
   ajouterAlertes(caracteristique.resultat.avertissements);
 
   const resultats: ResultatCombinaison[] = combinaisons.map((comb) => {
-    const s = solution(donnees(comb), d.cercle, d.coteLimite);
+    const s = solution(donnees(comb), d);
     ajouterAlertes(s.resultat.avertissements);
     const taux = s.resultat.taux;
     return {
       nom: comb.nom,
       cercle: s.cercle,
+      polyligne: s.polyligne,
       F: s.resultat.F,
       taux,
       conforme: taux <= 1,
@@ -221,7 +281,12 @@ export function verifierTalus(d: DonneesTalus): ResultatTalus {
 
   return {
     profil,
-    caracteristique: { cercle: caracteristique.cercle, F: caracteristique.resultat.F, resultat: caracteristique.resultat },
+    caracteristique: {
+      cercle: caracteristique.cercle,
+      polyligne: caracteristique.polyligne,
+      F: caracteristique.resultat.F,
+      resultat: caracteristique.resultat,
+    },
     combinaisons: resultats,
     gouvernant: gouvernant.nom,
     tauxMax: gouvernant.taux,
@@ -229,8 +294,16 @@ export function verifierTalus(d: DonneesTalus): ResultatTalus {
   };
 }
 
-/** Facteur de securite caracteristique seul (coefficients a 1) : cercle impose ou cercle critique. */
+/**
+ * Facteur de securite caracteristique seul (coefficients a 1) : cercle impose, recherche ou entree-sortie.
+ * Leve pour des blocs ou une polyligne : la hauteur critique suppose une surface circulaire.
+ */
 export function facteurCaracteristique(d: DonneesTalus): number {
+  if (d.surface !== undefined && d.surface.type !== 'entree-sortie') {
+    throw new Error(
+      'La hauteur critique suppose une surface circulaire (cercle imposé, recherche ou entrée-sortie) : elle n’est pas calculée pour des blocs ou une polyligne.'
+    );
+  }
   const couches = d.couches.map(versCouche);
   const donnees: DonneesBishop = {
     profil: d.profil,
@@ -242,5 +315,5 @@ export function facteurCaracteristique(d: DonneesTalus): number {
     nbTranches: NB_TRANCHES,
     ...methodeDe(d),
   };
-  return solution(donnees, d.cercle, d.coteLimite).resultat.F;
+  return solution(donnees, d).resultat.F;
 }

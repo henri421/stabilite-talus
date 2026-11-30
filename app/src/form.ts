@@ -23,6 +23,10 @@ import { textes } from './textes';
 
 export type Generation = '1re' | '2e';
 
+/** Mode de surface : cercle recherche ou impose, entree-sortie, blocs, polyligne imposee (B5b). */
+export type ModeCercle = 'recherche' | 'impose' | 'entree-sortie' | 'blocs' | 'polyligne';
+export const CHOIX_MODE_CERCLE: readonly ModeCercle[] = ['recherche', 'impose', 'entree-sortie', 'blocs', 'polyligne'];
+
 /** Methode des tranches saisie : Bishop, Spencer, Morgenstern-Price (f constante ou demi-sinus), Janbu. */
 export type ChoixMethode = 'bishop' | 'spencer' | 'mp-constante' | 'mp-demi-sinus' | 'janbu';
 export const CHOIX_METHODE: readonly ChoixMethode[] = ['bishop', 'spencer', 'mp-constante', 'mp-demi-sinus', 'janbu'];
@@ -64,12 +68,20 @@ export interface Saisie {
   avecNappe: boolean;
   piezo: PointSaisi[];
   bandes: BandeSaisie[];
-  modeCercle: 'recherche' | 'impose';
+  modeCercle: ModeCercle;
   /** Recherche : cote sous laquelle le cercle ne descend pas ; vide, pas de limite. */
   coteLimite: string;
   xc: string;
   yc: string;
   R: string;
+  /** Surface saisie (B5b) : plages d'abscisses de l'entree et de la sortie, nombre de segments (blocs). */
+  entreeDe: string;
+  entreeA: string;
+  sortieDe: string;
+  sortieA: string;
+  segments: '2' | '3';
+  /** Polyligne imposee (B5b), de l'amont vers l'aval. */
+  polyligne: PointSaisi[];
   /** Coefficient de securite global exige ; vide, pas de seuil. */
   Fmin: string;
   /** Hauteur critique des talus semblables (F caracteristique = Fmin, ou 1 sans seuil). */
@@ -164,6 +176,12 @@ export function saisieParDefaut(): Saisie {
     xc: '5',
     yc: '18',
     R: '20',
+    entreeDe: '-5',
+    entreeA: '0',
+    sortieDe: '12',
+    sortieA: '20',
+    segments: '2',
+    polyligne: [],
     Fmin: '',
     hauteurCritique: false,
     planActif: false,
@@ -198,6 +216,22 @@ export function choixDeMethode(d: DonneesTalus): ChoixMethode {
   if (d.methode === 'janbu') return 'janbu';
   if (d.methode === 'morgenstern-price') return d.fonction === 'constante' ? 'mp-constante' : 'mp-demi-sinus';
   return 'bishop';
+}
+
+type SurfaceTalus = NonNullable<DonneesTalus['surface']>;
+
+/** Surface saisie pour un mode de surface : plages d'abscisses et segments, ou polyligne imposee. */
+function lireSurface(s: Saisie): SurfaceTalus {
+  const r = textes().refus;
+  if (s.modeCercle === 'polyligne') {
+    return { type: 'polyligne', points: lirePoints(s.polyligne, r.listes.polyligne) };
+  }
+  const ctx = (champ: string): string => r.surface(champ);
+  const champs = r.champsSurface;
+  const xEntree: [number, number] = [nb(s.entreeDe, ctx(champs.entreeDe)), nb(s.entreeA, ctx(champs.entreeA))];
+  const xSortie: [number, number] = [nb(s.sortieDe, ctx(champs.sortieDe)), nb(s.sortieA, ctx(champs.sortieA))];
+  if (s.modeCercle === 'entree-sortie') return { type: 'entree-sortie', xEntree, xSortie };
+  return { type: 'blocs', xEntree, xSortie, segments: s.segments === '3' ? 3 : 2 };
 }
 
 /** Lit un nombre, ou refuse en nommant le contexte (liste, rang, couche, champ). */
@@ -260,14 +294,17 @@ export function lireSaisie(s: Saisie): Lecture {
 
     let cercle: Cercle | null = null;
     let coteLimite: number | undefined;
+    let surface: SurfaceTalus | undefined;
     if (s.modeCercle === 'impose') {
       cercle = {
         xc: nb(s.xc, r.cercle(r.champsCercle.xc)),
         yc: nb(s.yc, r.cercle(r.champsCercle.yc)),
         R: nb(s.R, r.cercle(r.champsCercle.R)),
       };
-    } else if (s.coteLimite.trim() !== '') {
-      coteLimite = nb(s.coteLimite, r.cote);
+    } else if (s.modeCercle === 'recherche') {
+      if (s.coteLimite.trim() !== '') coteLimite = nb(s.coteLimite, r.cote);
+    } else {
+      surface = lireSurface(s);
     }
 
     let Fmin: number | null = null;
@@ -307,6 +344,7 @@ export function lireSaisie(s: Saisie): Lecture {
       bandes,
       cercle,
       coteLimite,
+      ...(surface === undefined ? {} : { surface }),
       ...methodeDonnees(s.methode),
     };
     return { ok: true, calcul: { donnees, Fmin, plan, eauLibre, hauteurCritique: s.hauteurCritique } };
@@ -510,11 +548,17 @@ export function relire(contenu: string): Saisie {
     avecNappe: boolOu(brut.avecNappe, d.avecNappe),
     piezo: pointsOu(brut.piezo, d.piezo),
     bandes,
-    modeCercle: choixOu(brut.modeCercle, ['recherche', 'impose'] as const, d.modeCercle),
+    modeCercle: choixOu(brut.modeCercle, CHOIX_MODE_CERCLE, d.modeCercle),
     coteLimite: texteOu(brut.coteLimite, d.coteLimite),
     xc: texteOu(brut.xc, d.xc),
     yc: texteOu(brut.yc, d.yc),
     R: texteOu(brut.R, d.R),
+    entreeDe: texteOu(brut.entreeDe, d.entreeDe),
+    entreeA: texteOu(brut.entreeA, d.entreeA),
+    sortieDe: texteOu(brut.sortieDe, d.sortieDe),
+    sortieA: texteOu(brut.sortieA, d.sortieA),
+    segments: choixOu(brut.segments, ['2', '3'] as const, d.segments),
+    polyligne: pointsOu(brut.polyligne, d.polyligne),
     Fmin: texteOu(brut.Fmin, d.Fmin),
     hauteurCritique: boolOu(brut.hauteurCritique, d.hauteurCritique),
     planActif: boolOu(brut.planActif, d.planActif),

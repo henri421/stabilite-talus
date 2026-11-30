@@ -160,6 +160,7 @@ function abscissesCouches(p: readonly Point[], niveaux: readonly number[]): numb
 
 interface VueDe {
   cercle: Cercle;
+  polyligne: Point[] | null;
   F: number;
   tranches: Tranche[];
 }
@@ -168,13 +169,14 @@ function vueDe(r: Resultat, vue: string): VueDe {
   if (vue === 'caracteristique') {
     return {
       cercle: r.caracteristique.cercle,
+      polyligne: r.caracteristique.polyligne,
       F: r.caracteristique.F,
       tranches: r.caracteristique.resultat.tranches,
     };
   }
   const c = r.combinaisons.find((x) => x.nom === vue);
   if (!c) throw new Error(`vue inconnue : ${vue}`);
-  return { cercle: c.cercle, F: c.F, tranches: c.resultat.tranches };
+  return { cercle: c.cercle, polyligne: c.polyligne, F: c.F, tranches: c.resultat.tranches };
 }
 
 /** 'caracteristique', puis les combinaisons dans l'ordre du noyau. */
@@ -191,7 +193,8 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
   const d = calcul.donnees;
   const L = langueCourante() === 'en' ? EN : FR;
   const v = vueDe(r, vue);
-  const { cercle } = v;
+  const cercle = v.cercle;
+  const polyligne = v.polyligne === null ? null : [...v.polyligne].sort((p, q) => p.x - q.x);
   const profil = d.profil;
   const tranches = v.tranches;
   const n = tranches.length;
@@ -204,13 +207,28 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
   const rechercheAvecLimite = d.cercle === null && d.coteLimite !== undefined;
 
   // Cadre : tout ce qui est dessine, centre du cercle compris. Il ne depend pas des options.
-  const xs = [...profil.map((p) => p.x), cercle.xc, xa, xb, ...d.bandes.flatMap((b) => [b.x0, b.x1]), ...piezo.map((p) => p.x)];
+  const xs = [
+    ...profil.map((p) => p.x),
+    ...(cercle === null ? [] : [cercle.xc]),
+    ...(polyligne ?? []).map((p) => p.x),
+    xa,
+    xb,
+    ...d.bandes.flatMap((b) => [b.x0, b.x1]),
+    ...piezo.map((p) => p.x),
+  ];
   // En bas, le cadre s'arrete un peu sous le plus bas du terrain, de l'arc et de la cote limite :
   // une couche profonde n'agrandit pas le dessin, elle est coupee au bord.
   const bas = [...profil.map((p) => p.y), ...tranches.map((t) => t.yBase)];
   if (rechercheAvecLimite && d.coteLimite !== undefined) bas.push(d.coteLimite);
   const yBas = Math.min(...bas);
-  const ys = [...profil.map((p) => p.y), cercle.yc, yBas, ...bases.filter((b) => b > yBas), ...piezo.map((p) => p.y)];
+  const ys = [
+    ...profil.map((p) => p.y),
+    ...(cercle === null ? [] : [cercle.yc]),
+    ...(polyligne ?? []).map((p) => p.y),
+    yBas,
+    ...bases.filter((b) => b > yBas),
+    ...piezo.map((p) => p.y),
+  ];
   if (calcul.eauLibre !== null) ys.push(calcul.eauLibre);
   const xmin = Math.min(...xs);
   const xmax = Math.max(...xs);
@@ -270,36 +288,55 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
     corps.push(texte(X(dep.x) + 6, Y(dep.y) - 5, 'texte-refus', L.plan(nombreAffiche(g.resultat.beta))));
   }
 
-  // Arc de glissement : extremites sur le terrain, aux bords de la premiere et de la derniere tranche.
-  const xA = X(xa);
-  const yA = Y(ySur(profil, xa));
-  const xB = X(xb);
-  const yB = Y(ySur(profil, xb));
-  const xC = X(cercle.xc);
-  const yC = Y(cercle.yc);
-  const rayonPx = cercle.R * s;
-  // Balayage negatif (SVG sweep 0) : l'arc passe sous le centre, de gauche a droite. Grand arc si l'angle parcouru depasse 180 degres.
-  const angle = (px: number, py: number): number => Math.atan2(py - yC, px - xC);
-  const parcours = (((angle(xA, yA) - angle(xB, yB)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  const grand = parcours > Math.PI ? 1 : 0;
-  const arc = `A ${a(rayonPx)} ${a(rayonPx)} 0 ${grand} 0 ${a(xB)} ${a(yB)}`;
-  // Masse glissante : l'arc, puis le terrain en sens inverse, jusqu'au depart.
-  const terrainInverse = profil
-    .filter((p) => p.x > xa && p.x < xb)
-    .sort((g, h) => h.x - g.x)
-    .map((p) => `L ${a(X(p.x))} ${a(Y(p.y))}`)
-    .join(' ');
-  corps.push(`<path class="masse" d="M ${a(xA)} ${a(yA)} ${arc} ${terrainInverse} Z"/>`);
-  corps.push(`<path class="cercle" d="M ${a(xA)} ${a(yA)} ${arc}"/>`);
+  // Arc de glissement (cercle) : extremites sur le terrain, centre et rayon.
+  if (cercle !== null) {
+    const xA = X(xa);
+    const yA = Y(ySur(profil, xa));
+    const xB = X(xb);
+    const yB = Y(ySur(profil, xb));
+    const xC = X(cercle.xc);
+    const yC = Y(cercle.yc);
+    const rayonPx = cercle.R * s;
+    // Balayage negatif (SVG sweep 0) : l'arc passe sous le centre, de gauche a droite. Grand arc si l'angle parcouru depasse 180 degres.
+    const angle = (px: number, py: number): number => Math.atan2(py - yC, px - xC);
+    const parcours = (((angle(xA, yA) - angle(xB, yB)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const grand = parcours > Math.PI ? 1 : 0;
+    const arc = `A ${a(rayonPx)} ${a(rayonPx)} 0 ${grand} 0 ${a(xB)} ${a(yB)}`;
+    // Masse glissante : l'arc, puis le terrain en sens inverse, jusqu'au depart.
+    const terrainInverse = profil
+      .filter((p) => p.x > xa && p.x < xb)
+      .sort((g, h) => h.x - g.x)
+      .map((p) => `L ${a(X(p.x))} ${a(Y(p.y))}`)
+      .join(' ');
+    corps.push(`<path class="masse" d="M ${a(xA)} ${a(yA)} ${arc} ${terrainInverse} Z"/>`);
+    corps.push(`<path class="cercle" d="M ${a(xA)} ${a(yA)} ${arc}"/>`);
 
-  // Centre, rayon jusqu'a l'arc (dans la direction de l'extremite droite), libelles.
-  corps.push(`<circle class="centre" cx="${a(xC)}" cy="${a(yC)}" r="3"/>`);
-  const dist = Math.hypot(xB - xC, yB - yC) || 1;
-  const xE = xC + ((xB - xC) / dist) * rayonPx;
-  const yE = yC + ((yB - yC) / dist) * rayonPx;
-  corps.push(ligne(xC, yC, xE, yE, 'rayon'));
-  corps.push(texte(xC + 7, yC - 6, 'texte-refus', L.centre(nombreAffiche(cercle.xc), nombreAffiche(cercle.yc))));
-  corps.push(texte((xC + xE) / 2 + 6, (yC + yE) / 2 - 6, 'texte-refus', L.rayon(nombreAffiche(cercle.R))));
+    // Centre, rayon jusqu'a l'arc (dans la direction de l'extremite droite), libelles.
+    corps.push(`<circle class="centre" cx="${a(xC)}" cy="${a(yC)}" r="3"/>`);
+    const dist = Math.hypot(xB - xC, yB - yC) || 1;
+    const xE = xC + ((xB - xC) / dist) * rayonPx;
+    const yE = yC + ((yB - yC) / dist) * rayonPx;
+    corps.push(ligne(xC, yC, xE, yE, 'rayon'));
+    corps.push(texte(xC + 7, yC - 6, 'texte-refus', L.centre(nombreAffiche(cercle.xc), nombreAffiche(cercle.yc))));
+    corps.push(texte((xC + xE) / 2 + 6, (yC + yE) / 2 - 6, 'texte-refus', L.rayon(nombreAffiche(cercle.R))));
+  }
+
+  // Polyligne imposee : la ligne elle-meme, et la masse entre elle et le terrain (de xa a xb).
+  if (polyligne !== null) {
+    const pts = [
+      { x: xa, y: ySur(polyligne, xa) },
+      ...polyligne.filter((p) => p.x > xa && p.x < xb),
+      { x: xb, y: ySur(polyligne, xb) },
+    ];
+    corps.push(`<polyline class="surface" points="${pts.map((p) => `${a(X(p.x))},${a(Y(p.y))}`).join(' ')}"/>`);
+    const surface = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${a(X(p.x))} ${a(Y(p.y))}`).join(' ');
+    const terrainInverse = profil
+      .filter((p) => p.x > xa && p.x < xb)
+      .sort((g, h) => h.x - g.x)
+      .map((p) => `L ${a(X(p.x))} ${a(Y(p.y))}`)
+      .join(' ');
+    corps.push(`<path class="masse" d="${surface} ${terrainInverse} Z"/>`);
+  }
 
   // Tranches : une dizaine sur le total, du terrain a la base.
   if (options.tranches) {

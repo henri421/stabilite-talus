@@ -90,7 +90,7 @@ describe('T4 : verifierTalus', () => {
     const r = verifierTalus({ ...base(), cercle: null });
     expect(r.combinaisons[0].F).toBeLessThanOrEqual(1.45237 * 1.005);
     expect(r.combinaisons[1].F).toBeLessThanOrEqual(1.44585 * 1.005);
-    for (const c of r.combinaisons) expect(c.cercle.R).toBeGreaterThan(0);
+    for (const c of r.combinaisons) expect(c.cercle!.R).toBeGreaterThan(0);
   });
 
   it('cercle impose invalide : erreur en clair, jamais de valeur', () => {

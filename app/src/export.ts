@@ -12,6 +12,7 @@ svg .couche-non-draine { fill: #e3e0da; }
 svg .limite-couche { stroke: #9a978f; stroke-width: 1; stroke-dasharray: 4 3; }
 svg .masse { fill: #a52121; fill-opacity: 0.07; stroke: none; }
 svg .cercle { fill: none; stroke: #a52121; stroke-width: 2; }
+svg .surface { fill: none; stroke: #a52121; stroke-width: 2; }
 svg .centre { fill: #a52121; stroke: none; }
 svg .rayon { stroke: #a52121; stroke-width: 0.8; stroke-dasharray: 3 3; }
 svg .tranche { stroke: #a52121; stroke-opacity: 0.45; stroke-width: 0.8; }

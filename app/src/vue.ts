@@ -46,12 +46,11 @@ const clause = (r: Resultat): string => (r.generation === '2e' ? textes().vue.cl
 /** Carte d'une combinaison : F_d, taux, cercle, gouvernante. Un taux au-dela de 1 est marque. */
 function carteCombinaison(r: Resultat, c: Combinaison): string {
   const t = textes().vue;
-  const cer = c.cercle;
   const g = gammaRe(r, c.nom);
   const gouv = c.nom === r.gouvernant ? ` <span class="gouvernant">${t.gouvernant}</span>` : '';
   const depasse = !(c.taux <= 1);
   const ref = g === undefined ? '' : `γ<sub>R;e</sub> = ${aff(g, 2)}, `;
-  const detail = `F<sub>d</sub> = ${aff(c.F, 3)} ; ${ref}${t.cercle(aff(cer.xc, 2), aff(cer.yc, 2), aff(cer.R, 1))}`;
+  const detail = `F<sub>d</sub> = ${aff(c.F, 3)} ; ${ref}${decrireSurface(c.cercle, c.polyligne)}`;
   return (
     `<div class="verdict${depasse ? ' depasse' : ''}" data-verification="${echapper(c.nom)}">` +
     `<h3>${texte(c.nom)}${gouv} <span class="clause">${clause(r)}</span></h3>` +
@@ -66,7 +65,7 @@ function carteCaracteristique(r: Resultat): string {
   const t = textes().vue;
   const k = r.caracteristique;
   const g = r.global;
-  const cercle = t.cercle(aff(k.cercle.xc, 2), aff(k.cercle.yc, 2), aff(k.cercle.R, 1));
+  const cercle = decrireSurface(k.cercle, k.polyligne);
   const titre =
     `<h3>${t.caracteristique.titre} <span class="clause">${t.caracteristique.clause}</span></h3>`;
   if (g === null) {
@@ -297,6 +296,8 @@ export function blocEntrees(calcul: Calcul): BlocResultat {
 
   if (d.cercle !== null) {
     ligne(S.cercle, t.cercleImpose, textes().vue.cercle(aff(d.cercle.xc, 2), aff(d.cercle.yc, 2), aff(d.cercle.R, 2)));
+  } else if (d.surface !== undefined) {
+    ligne(S.surface, t.surface, decrireSaisie(d.surface));
   } else {
     ligne(S.coteLimite, t.coteLimite, d.coteLimite === undefined ? t.aucune : `${aff(d.coteLimite, 2)} m`);
   }
@@ -313,6 +314,32 @@ export function blocEntrees(calcul: Calcul): BlocResultat {
   }
 
   return { titre: t.titre, lignes, note: null };
+}
+
+/** Surface saisie, en une ligne : plages et segments, ou nombre de sommets de la polyligne. */
+function decrireSaisie(s: NonNullable<Calcul['donnees']['surface']>): string {
+  const t = textes().entrees.surfaces;
+  const plage = (r: [number, number]): string => `${aff(r[0], 2)} ; ${aff(r[1], 2)}`;
+  if (s.type === 'polyligne') return t.polyligne(s.points.length);
+  if (s.type === 'blocs') return t.blocs(s.segments, plage(s.xEntree), plage(s.xSortie));
+  return t.entreeSortie(plage(s.xEntree), plage(s.xSortie));
+}
+
+/** Surface critique, en une ligne : centre et rayon du cercle, ou nombre de sommets de la polyligne. */
+function decrireSurface(cercle: { xc: number; yc: number; R: number } | null, polyligne: { x: number; y: number }[] | null): string {
+  const t = textes().vue;
+  if (cercle !== null) return t.cercle(aff(cercle.xc, 2), aff(cercle.yc, 2), aff(cercle.R, 1));
+  return polyligne === null ? '' : t.polyligne(polyligne.length);
+}
+
+/** Lignes du tableau de resultats pour la surface : centre et rayon, ou nombre de sommets. */
+function lignesSurface(
+  cercle: { xc: number; yc: number; R: number } | null,
+  polyligne: { x: number; y: number }[] | null
+): { symbole: string; libelle: string; valeur: string }[] {
+  if (cercle !== null) return lignesCercle(cercle);
+  if (polyligne === null) return [];
+  return [{ symbole: textes().entrees.symboles.surface, libelle: textes().entrees.surface, valeur: textes().vue.polyligne(polyligne.length) }];
 }
 
 /** Lignes de centre et de rayon d'un cercle. */
@@ -344,14 +371,17 @@ export function blocsResultat(r: Resultat): BlocResultat[] {
         { symbole: 'F_d', libelle: t.F, valeur: aff(c.F, 3) },
         ...(g === undefined ? [] : [{ symbole: 'γ_R;e', libelle: t.gammaRe, valeur: aff(g, 2) }]),
         { symbole: t.symboles.taux, libelle: t.taux, valeur: taux(c.taux) },
-        ...lignesCercle(c.cercle),
+        ...lignesSurface(c.cercle, c.polyligne),
       ],
       note: null,
     };
   });
   const caracteristique: BlocResultat = {
     titre: textes().vue.caracteristique.titre,
-    lignes: [{ symbole: 'F', libelle: t.F, valeur: aff(r.caracteristique.F, 3) }, ...lignesCercle(r.caracteristique.cercle)],
+    lignes: [
+      { symbole: 'F', libelle: t.F, valeur: aff(r.caracteristique.F, 3) },
+      ...lignesSurface(r.caracteristique.cercle, r.caracteristique.polyligne),
+    ],
     note: null,
   };
   return [synthese, ...combinaisons, caracteristique];

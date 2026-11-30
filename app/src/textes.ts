@@ -25,6 +25,12 @@ const FR = {
     nature: { G: 'permanente', Q: 'variable' },
     cercleImpose: 'Cercle imposé',
     coteLimite: 'Cote limite de recherche',
+    surface: 'Surface de glissement',
+    surfaces: {
+      entreeSortie: (e: string, s: string) => `entrée, x dans [${e}] m ; sortie, x dans [${s}] m`,
+      blocs: (n: number, e: string, s: string) => `blocs à ${n} segments ; entrée, x dans [${e}] m ; sortie, x dans [${s}] m`,
+      polyligne: (n: number) => `polyligne imposée, ${n} sommets`,
+    },
     aucune: 'aucune',
     generation: 'Génération',
     symboleGeneration: 'génération',
@@ -51,6 +57,7 @@ const FR = {
       nappe: 'nappe',
       bande: 'bande',
       cercle: 'cercle',
+      surface: 'surface',
       coteLimite: 'cote limite',
       approche: 'approche',
       risque: 'risque',
@@ -62,7 +69,7 @@ const FR = {
   refus: {
     nombre: (contexte: string, brut: string) => `${contexte} : nombre attendu, reçu « ${brut} »`,
     point: (liste: string, rang: number, coord: string) => `${liste}, point ${rang}, ${coord}`,
-    listes: { profil: 'Profil', piezo: 'Ligne piézométrique' },
+    listes: { profil: 'Profil', piezo: 'Ligne piézométrique', polyligne: 'Polyligne imposée' },
     couche: (nom: string, champ: string) => `Couche ${nom}, ${champ}`,
     coucheSansNom: (rang: number) => `Couche ${rang}`,
     champsCouche: { base: 'cote de base', gamma: 'γ', gammaSat: 'γsat', phi: "φ'k", c: "c'k", cu: 'c_u,k' },
@@ -70,6 +77,8 @@ const FR = {
     champsBande: { x0: 'x début', x1: 'x fin', q: 'q' },
     cercle: (champ: string) => `Cercle, ${champ}`,
     champsCercle: { xc: 'x_c', yc: 'y_c', R: 'R' },
+    surface: (champ: string) => `Surface de glissement, ${champ}`,
+    champsSurface: { entreeDe: 'entrée, x de', entreeA: 'entrée, x à', sortieDe: 'sortie, x de', sortieA: 'sortie, x à' },
     cote: 'Cote limite',
     Fmin: 'Coefficient global requis',
     FminPositif: (brut: string) =>
@@ -138,6 +147,7 @@ const FR = {
       note: 'Sans seuil : les normes vérifient les combinaisons, pas un F global.',
     },
     cercle: (x: string, y: string, R: string) => `cercle de centre (${x} ; ${y}) m, rayon ${R} m`,
+    polyligne: (n: number) => `surface polyligne, ${n} sommets`,
     modes: { effets: 'facteurs sur le moment moteur', actions: 'facteurs sur les charges' },
     groupesCoef: { actions: 'Actions', sol: 'Sol', resistance: 'Résistance' },
     colonnes: {
@@ -239,6 +249,12 @@ const EN: Textes = {
     nature: { G: 'permanent', Q: 'variable' },
     cercleImpose: 'Imposed circle',
     coteLimite: 'Search depth limit',
+    surface: 'Sliding surface',
+    surfaces: {
+      entreeSortie: (e: string, s: string) => `entry, x in [${e}] m ; exit, x in [${s}] m`,
+      blocs: (n: number, e: string, s: string) => `${n}-segment blocks ; entry, x in [${e}] m ; exit, x in [${s}] m`,
+      polyligne: (n: number) => `imposed polyline, ${n} vertices`,
+    },
     aucune: 'none',
     generation: 'Generation',
     symboleGeneration: 'generation',
@@ -264,6 +280,7 @@ const EN: Textes = {
       nappe: 'piezo',
       bande: 'strip',
       cercle: 'circle',
+      surface: 'surface',
       coteLimite: 'depth limit',
       approche: 'approach',
       risque: 'risk',
@@ -275,7 +292,7 @@ const EN: Textes = {
   refus: {
     nombre: (contexte: string, brut: string) => `${contexte}: number expected, got “${brut}”`,
     point: (liste: string, rang: number, coord: string) => `${liste}, point ${rang}, ${coord}`,
-    listes: { profil: 'Profile', piezo: 'Piezometric line' },
+    listes: { profil: 'Profile', piezo: 'Piezometric line', polyligne: 'Imposed polyline' },
     couche: (nom: string, champ: string) => `Layer ${nom}, ${champ}`,
     coucheSansNom: (rang: number) => `Layer ${rang}`,
     champsCouche: { base: 'base level', gamma: 'γ', gammaSat: 'γsat', phi: "φ'k", c: "c'k", cu: 'c_u,k' },
@@ -283,6 +300,8 @@ const EN: Textes = {
     champsBande: { x0: 'x start', x1: 'x end', q: 'q' },
     cercle: (champ: string) => `Circle, ${champ}`,
     champsCercle: { xc: 'x_c', yc: 'y_c', R: 'R' },
+    surface: (champ: string) => `Sliding surface, ${champ}`,
+    champsSurface: { entreeDe: 'entry, x from', entreeA: 'entry, x to', sortieDe: 'exit, x from', sortieA: 'exit, x to' },
     cote: 'Depth limit',
     Fmin: 'Required global factor',
     FminPositif: (brut: string) => `Required global factor: strictly positive number expected, got “${brut}”`,
@@ -349,6 +368,7 @@ const EN: Textes = {
       note: 'No threshold: the standards check the combinations, not a global F.',
     },
     cercle: (x: string, y: string, R: string) => `circle centred at (${x} ; ${y}) m, radius ${R} m`,
+    polyligne: (n: number) => `polyline surface, ${n} vertices`,
     modes: { effets: 'factors on the driving moment', actions: 'factors on the actions' },
     groupesCoef: { actions: 'Actions', sol: 'Soil', resistance: 'Resistance' },
     colonnes: {
@@ -525,6 +545,12 @@ const EXACTES: Record<string, string> = {
   'Cercle imposé, ordonnée du centre': 'Imposed circle, ordinate of the centre',
   'Cercle imposé, rayon': 'Imposed circle, radius',
   'Cote limite de recherche': 'Depth limit of the search',
+  'Surface, entrée, abscisse mini': 'Surface, entry, minimum abscissa',
+  'Surface, entrée, abscisse maxi': 'Surface, entry, maximum abscissa',
+  'Surface, sortie, abscisse mini': 'Surface, exit, minimum abscissa',
+  'Surface, sortie, abscisse maxi': 'Surface, exit, maximum abscissa',
+  'Surface, nombre de segments': 'Surface, number of segments',
+  'Surface polyligne': 'Polyline surface',
   aucune: 'none',
   drainée: 'drained',
   'non drainée': 'undrained',
@@ -602,6 +628,26 @@ const REGLES: [RegExp, (_m: string, ...g: string[]) => string][] = [
   [
     /^Aucun cercle valide trouvé \((.+)\) : vérifier le profil, les couches et la cote limite\.$/,
     (_m, nom) => `No valid circle found (${phrase(nom)}): check the profile, the layers and the depth limit.`,
+  ],
+  [
+    /^Bishop simplifié suppose une surface circulaire : choisir Spencer, Morgenstern-Price ou Janbu\.$/,
+    () => 'Simplified Bishop assumes a circular surface: choose Spencer, Morgenstern-Price or Janbu.',
+  ],
+  [
+    /^La hauteur critique suppose une surface circulaire/,
+    () => 'The critical height assumes a circular surface: it is not computed for blocks or a polyline.',
+  ],
+  [
+    /^La surface polyligne est invalide \((.+)\) : (.+)\.$/,
+    (_m, nom, motif) => `The polyline surface is invalid (${phrase(nom)}): ${phrase(motif)}.`,
+  ],
+  [
+    /^Aucune surface en blocs valide \((.+)\) : (.+)\.$/,
+    (_m, nom, motif) => `No valid block surface (${phrase(nom)}): ${phrase(motif)}.`,
+  ],
+  [
+    /^Aucun cercle valide entre les plages d'entrée et de sortie \((.+)\)(?: : (.+))?\.$/,
+    (_m, nom, motif) => `No valid circle between the entry and exit ranges (${phrase(nom)})${motif ? `: ${phrase(motif)}` : ''}.`,
   ],
   [
     /^Le profil (.+) impose l'approche (\S+) ; l'approche (\S+) est refusée\.$/,

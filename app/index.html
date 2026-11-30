@@ -159,6 +159,9 @@
             <div class="boutons">
               <button type="button" data-cercle="recherche" aria-pressed="true">Rechercher le critique</button>
               <button type="button" data-cercle="impose" aria-pressed="false">Imposer</button>
+              <button type="button" data-cercle="entree-sortie" aria-pressed="false">Entrée-sortie</button>
+              <button type="button" data-cercle="blocs" aria-pressed="false">Blocs</button>
+              <button type="button" data-cercle="polyligne" aria-pressed="false">Polyligne imposée</button>
             </div>
             <div data-si-cercle="recherche">
               <label>
@@ -182,6 +185,75 @@
                 <span>Rayon R (m)</span>
                 <input type="text" inputmode="decimal" data-champ="R" />
               </label>
+            </div>
+            <div data-si-cercle="entree-sortie">
+              <label>
+                <span>Entrée, x de (m)</span>
+                <input type="text" inputmode="decimal" data-champ="entreeDe" />
+              </label>
+              <label>
+                <span>Entrée, x à (m)</span>
+                <input type="text" inputmode="decimal" data-champ="entreeA" />
+              </label>
+              <label>
+                <span>Sortie, x de (m)</span>
+                <input type="text" inputmode="decimal" data-champ="sortieDe" />
+              </label>
+              <label>
+                <span>Sortie, x à (m)</span>
+                <input type="text" inputmode="decimal" data-champ="sortieA" />
+              </label>
+              <p class="note">
+                Le cercle passe par un point de la plage d’entrée et par un point de la plage de sortie ; son centre et son
+                rayon sont cherchés. Toute méthode convient.
+              </p>
+            </div>
+            <div data-si-cercle="blocs">
+              <label>
+                <span>Entrée, x de (m)</span>
+                <input type="text" inputmode="decimal" data-champ="entreeDe" />
+              </label>
+              <label>
+                <span>Entrée, x à (m)</span>
+                <input type="text" inputmode="decimal" data-champ="entreeA" />
+              </label>
+              <label>
+                <span>Sortie, x de (m)</span>
+                <input type="text" inputmode="decimal" data-champ="sortieDe" />
+              </label>
+              <label>
+                <span>Sortie, x à (m)</span>
+                <input type="text" inputmode="decimal" data-champ="sortieA" />
+              </label>
+              <label>
+                <span>Nombre de segments</span>
+                <select data-champ="segments">
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                </select>
+              </label>
+              <p class="note">
+                Surface en blocs : une polyligne de 2 ou 3 segments, cherchée par perturbations entre les deux plages.
+                Spencer, Morgenstern-Price ou Janbu seulement : Bishop simplifié suppose un cercle.
+              </p>
+            </div>
+            <div data-si-cercle="polyligne">
+              <table class="points">
+                <thead>
+                  <tr>
+                    <th scope="col" class="n">x</th>
+                    <th scope="col" class="n">y</th>
+                    <th scope="col"><span class="clause">Retirer</span></th>
+                  </tr>
+                </thead>
+                <tbody data-role="polyligne" data-champ="polyligne"></tbody>
+              </table>
+              <div class="boutons">
+                <button type="button" data-action="ajouter-point-polyligne">Ajouter un point</button>
+              </div>
+              <p class="note">
+                Points de l’amont vers l’aval, sous le terrain. Spencer, Morgenstern-Price ou Janbu seulement.
+              </p>
             </div>
             <label>
               <span>Méthode des tranches</span>
