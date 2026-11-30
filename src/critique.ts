@@ -34,6 +34,9 @@ export function talusSemblable(d: DonneesTalus, s: number): DonneesTalus {
     cercle: d.cercle === null ? null : { xc: s * d.cercle.xc, yc: cote(d.cercle.yc), R: s * d.cercle.R },
     ...(d.coteLimite === undefined ? {} : { coteLimite: cote(d.coteLimite) }),
     ...(d.surface === undefined ? {} : { surface: surfaceDilatee(d.surface, s, pt) }),
+    ...(d.regions === undefined
+      ? {}
+      : { regions: d.regions.map((r) => ({ contour: r.contour.map(pt), couche: { ...r.couche, base: cote(r.couche.base) } })) }),
   };
 }
 

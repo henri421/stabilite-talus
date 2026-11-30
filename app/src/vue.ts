@@ -142,6 +142,7 @@ function cartePlanCaracteristique(r: Resultat): string {
 
 /** Ligne du F de Fellenius, compare au F de Bishop du meme cercle, dans la carte caracteristique. */
 function ligneFellenius(r: Resultat): string {
+  if (!Number.isFinite(r.fellenius)) return '';
   const t = textes().vue.fellenius;
   return `<p class="fellenius">${t.titre} <span class="clause">${t.clause}</span> : ${ponctuer(t.detail(aff(r.fellenius, 3), aff(r.caracteristique.F, 3)))}</p>`;
 }
@@ -279,6 +280,20 @@ export function blocEntrees(calcul: Calcul): BlocResultat {
       `${S.couche} ${i + 1}`,
       t.couche(c.nom),
       `${comp}, base ${aff(c.base, 2)} m, γ = ${aff(c.gamma, 2)} kN/m³, γsat = ${aff(c.gammaSat, 2)} kN/m³`,
+    );
+  });
+
+  // Polygones de materiau (B5c) : une ligne par region, sans cote de base (le contour la donne).
+  (d.regions ?? []).forEach((g, i) => {
+    const c = g.couche;
+    const comp =
+      c.drainage === 'draine'
+        ? `${t.drainee}, φ′k = ${aff(c.phiDeg ?? Number.NaN)} °, c′k = ${aff(c.c ?? Number.NaN)} kPa`
+        : `${t.nonDrainee}, c_u,k = ${aff(c.cu ?? Number.NaN)} kPa`;
+    ligne(
+      `${S.region} ${i + 1}`,
+      t.region(c.nom),
+      `${comp}, γ = ${aff(c.gamma, 2)} kN/m³, γsat = ${aff(c.gammaSat, 2)} kN/m³, ${t.points(g.contour.length)}`,
     );
   });
 

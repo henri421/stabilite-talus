@@ -56,6 +56,18 @@ export interface BandeSaisie {
   nature: 'G' | 'Q';
 }
 
+/** Un polygone de materiau (B5c) : nom, parametres comme une couche (cote de base = le point le plus bas), contour. */
+export interface RegionSaisie {
+  nom: string;
+  drainage: 'draine' | 'non_draine';
+  gamma: string;
+  gammaSat: string;
+  phi: string;
+  c: string;
+  cu: string;
+  contour: PointSaisi[];
+}
+
 /** Une seule saisie pour les deux generations : tout est du texte, sauf les choix et les listes. */
 export interface Saisie {
   generation: Generation;
@@ -68,6 +80,8 @@ export interface Saisie {
   avecNappe: boolean;
   piezo: PointSaisi[];
   bandes: BandeSaisie[];
+  /** Polygones de materiau (B5c), en plus des couches horizontales. */
+  regions: RegionSaisie[];
   modeCercle: ModeCercle;
   /** Recherche : cote sous laquelle le cercle ne descend pas ; vide, pas de limite. */
   coteLimite: string;
@@ -171,6 +185,7 @@ export function saisieParDefaut(): Saisie {
       { x: '40', y: '0' },
     ],
     bandes: [],
+    regions: [],
     modeCercle: 'recherche',
     coteLimite: '-10',
     xc: '5',
@@ -283,6 +298,27 @@ function lireBande(b: BandeSaisie, rang: number): BandeTalus {
   };
 }
 
+type RegionTalus = NonNullable<DonneesTalus['regions']>[number];
+
+/** Un polygone de materiau : parametres lus comme ceux d'une couche, cote de base = le point le plus bas du contour. */
+function lireRegion(g: RegionSaisie, rang: number): RegionTalus {
+  const r = textes().refus;
+  const nom = g.nom.trim() === '' ? r.regionSansNom(rang) : g.nom.trim();
+  const ctx = (champ: string): string => r.region(nom, champ);
+  const champs = r.champsRegion;
+  const contour = lirePoints(g.contour, r.listes.region(nom));
+  const base = contour.reduce((m, p) => (p.y < m ? p.y : m), contour.length === 0 ? 0 : contour[0].y);
+  const commun = { nom, base, gamma: nb(g.gamma, ctx(champs.gamma)), gammaSat: nb(g.gammaSat, ctx(champs.gammaSat)) };
+  if (g.drainage === 'draine') {
+    const phiDeg = nb(g.phi, ctx(champs.phi));
+    if (!(phiDeg > 0 && phiDeg < 90)) throw new Refus(r.regionPhi(nom, g.phi));
+    return { contour, couche: { ...commun, drainage: 'draine', phiDeg, c: nb(g.c, ctx(champs.c)) } };
+  }
+  const cu = nb(g.cu, ctx(champs.cu));
+  if (cu <= 0) throw new Refus(r.regionCu(nom, g.cu));
+  return { contour, couche: { ...commun, drainage: 'non_draine', cu } };
+}
+
 /** Convertit la saisie ; refuse en nommant le premier champ illisible. */
 export function lireSaisie(s: Saisie): Lecture {
   try {
@@ -291,6 +327,7 @@ export function lireSaisie(s: Saisie): Lecture {
     const couches = s.couches.map((c, i) => lireCouche(c, i + 1));
     const piezo = s.avecNappe ? lirePoints(s.piezo, r.listes.piezo) : null;
     const bandes = s.bandes.map((b, i) => lireBande(b, i + 1));
+    const regions = s.regions.map((g, i) => lireRegion(g, i + 1));
 
     let cercle: Cercle | null = null;
     let coteLimite: number | undefined;
@@ -342,6 +379,7 @@ export function lireSaisie(s: Saisie): Lecture {
       couches,
       piezo,
       bandes,
+      ...(regions.length === 0 ? {} : { regions }),
       cercle,
       coteLimite,
       ...(surface === undefined ? {} : { surface }),
@@ -377,6 +415,9 @@ export function verifier(calcul: Calcul): Resultat {
   // Glissement plan : le plan caracteristique a coefficients 1, puis chaque combinaison.
   let plan: ResultatPlanApp | null = null;
   if (calcul.plan !== null) {
+    if (d.regions !== undefined && d.regions.length > 0) {
+      throw new Error('Le glissement plan ne tient pas compte des matériaux en polygones : le désactiver ou retirer les régions.');
+    }
     const base = {
       profil: d.profil,
       couches: d.couches,
@@ -409,7 +450,8 @@ export function verifier(calcul: Calcul): Resultat {
     generation: d.generation,
     coefficients,
     global,
-    fellenius: fellenius(resultat.caracteristique.resultat, d.couches),
+    // Fellenius lit les couches horizontales seules : sans objet avec des materiaux en polygones.
+    fellenius: d.regions !== undefined && d.regions.length > 0 ? Number.NaN : fellenius(resultat.caracteristique.resultat, d.couches),
     plan,
     hauteurCritique: !calcul.hauteurCritique
       ? null
@@ -507,6 +549,33 @@ function coucheOu(valeur: unknown): CoucheSaisie | null {
   };
 }
 
+/** Un polygone valide a ses textes de parametres ; le drainage inconnu prend la valeur par defaut. */
+function regionOu(valeur: unknown): RegionSaisie | null {
+  if (typeof valeur !== 'object' || valeur === null) return null;
+  const o = valeur as Record<string, unknown>;
+  const { nom, gamma, gammaSat, phi, c, cu } = o;
+  if (
+    typeof nom !== 'string' ||
+    typeof gamma !== 'string' ||
+    typeof gammaSat !== 'string' ||
+    typeof phi !== 'string' ||
+    typeof c !== 'string' ||
+    typeof cu !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    nom,
+    drainage: choixOu(o.drainage, ['draine', 'non_draine'] as const, 'draine'),
+    gamma,
+    gammaSat,
+    phi,
+    c,
+    cu,
+    contour: pointsOu(o.contour, []),
+  };
+}
+
 /** Une surcharge valide a ses trois nombres en texte ; la nature inconnue devient G. */
 function bandeOu(valeur: unknown): BandeSaisie | null {
   if (typeof valeur !== 'object' || valeur === null) return null;
@@ -548,6 +617,12 @@ export function relire(contenu: string): Saisie {
     avecNappe: boolOu(brut.avecNappe, d.avecNappe),
     piezo: pointsOu(brut.piezo, d.piezo),
     bandes,
+    regions: Array.isArray(brut.regions)
+      ? brut.regions.flatMap((valeur: unknown) => {
+          const region = regionOu(valeur);
+          return region === null ? [] : [region];
+        })
+      : d.regions,
     modeCercle: choixOu(brut.modeCercle, CHOIX_MODE_CERCLE, d.modeCercle),
     coteLimite: texteOu(brut.coteLimite, d.coteLimite),
     xc: texteOu(brut.xc, d.xc),

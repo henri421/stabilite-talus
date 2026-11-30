@@ -47,7 +47,7 @@ const bloc = (titre: string, lignes: LigneResultat[], note: string | null = null
 function sectionDe(symbole: string): Section {
   const s = textes().entrees.symboles;
   if (symbole === s.profil || symbole === s.cercle || symbole === s.surface || symbole === s.coteLimite) return 'geometrie';
-  if (symbole.startsWith(`${s.couche} `)) return 'materiaux';
+  if (symbole.startsWith(`${s.couche} `) || symbole.startsWith(`${s.region} `)) return 'materiaux';
   if (symbole.startsWith(`${s.bande} `)) return 'charges';
   return 'hypotheses';
 }

@@ -215,6 +215,7 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
     xb,
     ...d.bandes.flatMap((b) => [b.x0, b.x1]),
     ...piezo.map((p) => p.x),
+    ...(d.regions ?? []).flatMap((g) => g.contour.map((p) => p.x)),
   ];
   // En bas, le cadre s'arrete un peu sous le plus bas du terrain, de l'arc et de la cote limite :
   // une couche profonde n'agrandit pas le dessin, elle est coupee au bord.
@@ -228,6 +229,7 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
     yBas,
     ...bases.filter((b) => b > yBas),
     ...piezo.map((p) => p.y),
+    ...(d.regions ?? []).flatMap((g) => g.contour.map((p) => p.y)),
   ];
   if (calcul.eauLibre !== null) ys.push(calcul.eauLibre);
   const xmin = Math.min(...xs);
@@ -262,6 +264,17 @@ export function coupe(calcul: Calcul, r: Resultat, vue: string, options: { cotes
   d.couches.forEach((c) => {
     corps.push(texte(X(xp0) + 6, Y(Math.max(c.base, ymin)) - 5, 'texte-coupe', L.couche(c)));
   });
+
+  // Polygones de materiau (B5c) : au-dessus des couches, sous le terrain ; le nom au centre de leurs sommets.
+  for (const g of d.regions ?? []) {
+    if (g.contour.length === 0) continue;
+    const n = g.contour.length;
+    const points = g.contour.map((p) => `${a(X(p.x))},${a(Y(p.y))}`).join(' ');
+    corps.push(`<polygon class="region" points="${points}"/>`);
+    const cx = g.contour.reduce((u, p) => u + p.x, 0) / n;
+    const cy = g.contour.reduce((u, p) => u + p.y, 0) / n;
+    corps.push(texte(X(cx), Y(cy) + 4, 'texte-coupe', g.couche.nom, 'middle'));
+  }
 
   // Terrain, puis ligne piezometrique.
   corps.push(`<polyline class="ligne-terrain" points="${profil.map((p) => `${a(X(p.x))},${a(Y(p.y))}`).join(' ')}"/>`);

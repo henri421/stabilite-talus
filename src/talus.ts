@@ -34,6 +34,7 @@ import type {
   FonctionInterTranches,
   MethodeStabilite,
   Point,
+  RegionMateriau,
   ResultatCercle,
   Risque,
 } from 'sol-ec7';
@@ -65,6 +66,16 @@ export interface CoucheSaisie {
   cu?: number;
 }
 
+/**
+ * Polygone de materiau saisi (B5c) : son contour (au moins 3 sommets, dans l'ordre) et ses parametres
+ * comme une couche. Il prime sur les couches horizontales la ou il s'applique ; sa cote de base n'est
+ * pas lue par le calcul.
+ */
+export interface RegionSaisie {
+  contour: Point[];
+  couche: CoucheSaisie;
+}
+
 export interface DonneesTalus {
   generation: '1re' | '2e';
   /** 1re generation : profil de coefficients. */
@@ -88,6 +99,8 @@ export interface DonneesTalus {
   methode?: MethodeStabilite;
   /** Fonction f(x) inter-tranches, Morgenstern-Price seulement ; absent : demi-sinus. */
   fonction?: FonctionInterTranches;
+  /** Polygones de materiau (B5c) ; absent ou vide : couches seules, nombres d'avant B5c. */
+  regions?: RegionSaisie[];
 }
 
 export interface ResultatCombinaison {
@@ -132,6 +145,19 @@ function versCouche(c: CoucheSaisie): CoucheTalus {
     return { ...commun, phi: c.phiDeg === undefined ? undefined : (c.phiDeg * Math.PI) / 180, c: c.c };
   }
   return { ...commun, cu: c.cu };
+}
+
+/** Regions passees au moteur seulement si elles sont saisies. Leve si un contour a moins de 3 sommets. */
+function regionsDe(d: DonneesTalus): { regions?: RegionMateriau[] } {
+  if (d.regions === undefined || d.regions.length === 0) return {};
+  return {
+    regions: d.regions.map((r, k) => {
+      if (r.contour.length < 3) {
+        throw new Error(`La région ${k + 1} (${r.couche.nom}) doit compter au moins 3 sommets.`);
+      }
+      return { contour: r.contour, couche: versCouche(r.couche) };
+    }),
+  };
 }
 
 /** Methode et fonction passees au noyau seulement si elles sont saisies : absentes, Bishop d'avant B5a. */
@@ -249,6 +275,7 @@ export function verifierTalus(d: DonneesTalus): ResultatTalus {
     combinaison,
     nbTranches: NB_TRANCHES,
     ...methodeDe(d),
+    ...regionsDe(d),
   });
 
   const alertes: string[] = [];
@@ -314,6 +341,7 @@ export function facteurCaracteristique(d: DonneesTalus): number {
     combinaison: combinaisonCaracteristique(),
     nbTranches: NB_TRANCHES,
     ...methodeDe(d),
+    ...regionsDe(d),
   };
   return solution(donnees, d).resultat.F;
 }

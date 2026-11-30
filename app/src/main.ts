@@ -38,6 +38,7 @@ import {
   type Calcul,
   type CoucheSaisie,
   type PointSaisi,
+  type RegionSaisie,
   type Resultat,
   type Saisie,
 } from './form';
@@ -69,6 +70,7 @@ const zones = {
   polyligne: exige<HTMLElement>('[data-role="polyligne"]'),
   bandes: exige<HTMLElement>('[data-role="bandes"]'),
   couches: exige<HTMLElement>('[data-role="couches"]'),
+  regions: exige<HTMLElement>('[data-role="regions"]'),
   vues: exige<HTMLElement>('[data-role="vues"]'),
   coupe: exige<HTMLElement>('[data-role="coupe"]'),
   tranches: exige<HTMLElement>('[data-role="tranches"]'),
@@ -128,6 +130,8 @@ let vue: string | null = null;
 type Racine = Record<string, unknown>;
 type ChampCouche = 'nom' | 'base' | 'gamma' | 'gammaSat' | 'phi' | 'c' | 'cu';
 const CHAMPS_COUCHE: readonly string[] = ['nom', 'base', 'gamma', 'gammaSat', 'phi', 'c', 'cu'];
+type ChampRegion = 'nom' | 'gamma' | 'gammaSat' | 'phi' | 'c' | 'cu';
+const CHAMPS_REGION: readonly string[] = ['nom', 'gamma', 'gammaSat', 'phi', 'c', 'cu'];
 const CHAMPS_BANDE: readonly string[] = ['x0', 'x1', 'q', 'nature'];
 
 function boutons(selecteur: string): HTMLButtonElement[] {
@@ -195,8 +199,46 @@ function blocCouche(c: CoucheSaisie, i: number): string {
   </fieldset>`;
 }
 
+/** Une ligne du contour d'un polygone (B5c) : x et y du point j de la region i. */
+function ligneDePointRegion(i: number, p: PointSaisi, j: number): string {
+  const t = textes().page;
+  const cellule = (coord: 'x' | 'y'): string =>
+    `<td><input type="text" inputmode="decimal" data-region="${i}" data-coord="${coord}" data-index="${j}" value="${echapper(p[coord])}" aria-label="${coord}, ${t.region(i + 1)}, ${j + 1}" /></td>`;
+  return `<tr>${cellule('x')}${cellule('y')}<td><button type="button" data-action="retirer-point-region" data-region="${i}" data-index="${j}" aria-label="${t.retirerPointRegion(j + 1, i + 1)}">×</button></td></tr>`;
+}
+
+/** Un bloc par region (B5b-like) : nom, comportement, parametres comme une couche, puis le contour en tableau. */
+function blocRegion(g: RegionSaisie, i: number): string {
+  const n = i + 1;
+  const t = textes().page;
+  const draine = g.drainage === 'draine';
+  const champ = (cle: Exclude<ChampRegion, 'nom'>, libelle: string, aria: string): string =>
+    `<label><span>${libelle}</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="${cle}" value="${echapper(g[cle])}" aria-label="${t.champRegion(aria, n)}" /></label>`;
+  const contour = g.contour.map((p, j) => ligneDePointRegion(i, p, j)).join('');
+  return `<fieldset>
+    <legend>${t.region(n)}</legend>
+    <label><span>${t.nom}</span><input type="text" data-region="${i}" data-champ-region="nom" value="${echapper(g.nom)}" aria-label="${t.nomRegion(n)}" /></label>
+    <div class="boutons">
+      <button type="button" data-region="${i}" data-drainage="draine" aria-pressed="${draine}">${t.drainee}</button>
+      <button type="button" data-region="${i}" data-drainage="non_draine" aria-pressed="${!draine}">${t.nonDrainee}</button>
+      <button type="button" data-action="retirer-region" data-region="${i}" aria-label="${t.retirerRegion(n)}">${t.retirer}</button>
+    </div>
+    <label><span>γ (kN/m³)</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="gamma" value="${echapper(g.gamma)}" aria-label="${t.champRegion('γ', n)}" /></label>
+    <label><span>γ<sub>sat</sub> (kN/m³)</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="gammaSat" value="${echapper(g.gammaSat)}" aria-label="${t.champRegion('γsat', n)}" /></label>
+    ${draine ? champ('phi', 'φ’<sub>k</sub> (°)', 'φ’k') + champ('c', 'c’<sub>k</sub> (kPa)', 'c’k') : champ('cu', 'c<sub>u,k</sub> (kPa)', 'c_u,k')}
+    <table class="points">
+      <thead><tr><th scope="col" class="n">x</th><th scope="col" class="n">y</th><th scope="col"><span class="clause">${t.retirer}</span></th></tr></thead>
+      <tbody>${contour}</tbody>
+    </table>
+    <div class="boutons">
+      <button type="button" data-action="ajouter-point-region" data-region="${i}">${t.ajouterPoint}</button>
+    </div>
+  </fieldset>`;
+}
+
 /** Les listes se redessinent quand leurs lignes changent ; une saisie ne les redessine pas (le curseur resterait perdu). */
 function dessinerListes(): void {
+  zones.regions.innerHTML = saisie.regions.map((g, i) => blocRegion(g, i)).join('');
   zones.profil.innerHTML = saisie.profil.map((p, i) => ligneDePoint('profil', p, i)).join('');
   zones.piezo.innerHTML = saisie.piezo.map((p, i) => ligneDePoint('piezo', p, i)).join('');
   zones.polyligne.innerHTML = saisie.polyligne.map((p, i) => ligneDePoint('polyligne', p, i)).join('');
@@ -315,7 +357,16 @@ function lireEdition(cible: EventTarget | null): void {
   if (!(cible instanceof HTMLInputElement || cible instanceof HTMLSelectElement)) return;
   const d = cible.dataset;
 
-  if (d.coord !== undefined && d.index !== undefined) {
+  if (d.region !== undefined && d.coord !== undefined && d.index !== undefined) {
+    const p = saisie.regions[Number(d.region)]?.contour[Number(d.index)];
+    if (p === undefined) return;
+    if (d.coord === 'x') p.x = cible.value;
+    else p.y = cible.value;
+  } else if (d.region !== undefined && d.champRegion !== undefined) {
+    const g = saisie.regions[Number(d.region)];
+    if (g === undefined || !CHAMPS_REGION.includes(d.champRegion)) return;
+    g[d.champRegion as ChampRegion] = cible.value;
+  } else if (d.coord !== undefined && d.index !== undefined) {
     const liste = listeDePoints(d.liste);
     const p = liste[Number(d.index)];
     if (p === undefined) return;
@@ -388,6 +439,13 @@ document.addEventListener('click', (evenement) => {
     return recalculer();
   }
 
+  if (d.region !== undefined && (d.drainage === 'draine' || d.drainage === 'non_draine')) {
+    const g = saisie.regions[Number(d.region)];
+    if (g === undefined) return;
+    g.drainage = d.drainage;
+    dessinerListes();
+    return recalculer();
+  }
   if (d.drainage === 'draine' || d.drainage === 'non_draine') {
     const c = saisie.couches[Number(d.couche)];
     if (c === undefined) return;
@@ -404,6 +462,45 @@ document.addEventListener('click', (evenement) => {
 
   const action = d.action;
   if (action === undefined) return;
+
+  if (action === 'ajouter-region') {
+    // Un triangle sous le terrain, aux parametres du sable par defaut : a ajuster.
+    saisie.regions.push({
+      nom: '',
+      drainage: 'draine',
+      gamma: '18',
+      gammaSat: '19',
+      phi: '30',
+      c: '0',
+      cu: '',
+      contour: [
+        { x: '0', y: '0' },
+        { x: '5', y: '0' },
+        { x: '5', y: '-2' },
+      ],
+    });
+    dessinerListes();
+    return recalculer();
+  }
+  if (action === 'retirer-region') {
+    const i = Number(d.region);
+    if (Number.isInteger(i)) saisie.regions.splice(i, 1);
+    dessinerListes();
+    return recalculer();
+  }
+  if (action === 'ajouter-point-region') {
+    const g = saisie.regions[Number(d.region)];
+    if (g !== undefined) g.contour.push(pointSuivant(g.contour));
+    dessinerListes();
+    return recalculer();
+  }
+  if (action === 'retirer-point-region') {
+    const g = saisie.regions[Number(d.region)];
+    const j = Number(d.index);
+    if (g !== undefined && Number.isInteger(j)) g.contour.splice(j, 1);
+    dessinerListes();
+    return recalculer();
+  }
 
   if (action === 'ajouter-point') {
     saisie.profil.push(pointSuivant(saisie.profil));
