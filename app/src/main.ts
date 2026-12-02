@@ -49,8 +49,10 @@ import { classeurDuCalcul, fichierExcel, TYPE_XLSX } from './excel';
 import { STYLES_TRACE } from './export';
 import { noteDuCalcul } from './note';
 import { textes } from './textes';
+import { aide, attributAide } from './aides';
 import { blocEntrees, blocsResultat, messageDErreur, renfortsHtml, tranchesHtml, verdictsHtml, voletsHtml } from './vue';
 import './style.css';
+import { brancherAides } from 'aedificium-ui';
 
 // La langue d'abord : tout rendu la lit (`index.html` ou `en/index.html`).
 definirLangue(langueDuDocument(document));
@@ -65,6 +67,10 @@ function exige<T extends Element>(selecteur: string): T {
 }
 
 const formulaire = exige<HTMLFormElement>('#formulaire');
+
+// Infobulles d'aide des champs (aedificium-ui) : survol du libelle, focus au clavier, toucher.
+// Delegation sur la racine : les listes regenerees gardent leur aide.
+brancherAides(formulaire, aide);
 const zones = {
   erreur: exige<HTMLElement>('[data-role="erreur"]'),
   profil: exige<HTMLElement>('[data-role="profil"]'),
@@ -188,7 +194,7 @@ function blocCouche(c: CoucheSaisie, i: number): string {
   const t = textes().page;
   const draine = c.drainage === 'draine';
   const champ = (cle: Exclude<ChampCouche, 'nom'>, libelle: string, aria: string): string =>
-    `<label><span>${libelle}</span><input type="text" inputmode="decimal" data-couche="${i}" data-champ-couche="${cle}" value="${echapper(c[cle])}" aria-label="${t.champCouche(aria, n)}" /></label>`;
+    `<label><span${attributAide(`couche/${cle}`)}>${libelle}</span><input type="text" inputmode="decimal" data-couche="${i}" data-champ-couche="${cle}" value="${echapper(c[cle])}" aria-label="${t.champCouche(aria, n)}" /></label>`;
   return `<fieldset>
     <legend>${t.couche(n)}</legend>
     <label><span>${t.nom}</span><input type="text" data-couche="${i}" data-champ-couche="nom" value="${echapper(c.nom)}" aria-label="${t.nomCouche(n)}" /></label>
@@ -198,8 +204,8 @@ function blocCouche(c: CoucheSaisie, i: number): string {
       <button type="button" data-action="retirer-couche" data-couche="${i}" aria-label="${t.retirerCouche(n)}">${t.retirer}</button>
     </div>
     ${champ('base', t.coteBaseLibelle, t.coteBase)}
-    <label><span>γ (kN/m³)</span><input type="text" inputmode="decimal" data-couche="${i}" data-champ-couche="gamma" value="${echapper(c.gamma)}" aria-label="${t.champCouche('γ', n)}" /></label>
-    <label><span>γ<sub>sat</sub> (kN/m³)</span><input type="text" inputmode="decimal" data-couche="${i}" data-champ-couche="gammaSat" value="${echapper(c.gammaSat)}" aria-label="${t.champCouche('γsat', n)}" /></label>
+    <label><span${attributAide('couche/gamma')}>γ (kN/m³)</span><input type="text" inputmode="decimal" data-couche="${i}" data-champ-couche="gamma" value="${echapper(c.gamma)}" aria-label="${t.champCouche('γ', n)}" /></label>
+    <label><span${attributAide('couche/gammaSat')}>γ<sub>sat</sub> (kN/m³)</span><input type="text" inputmode="decimal" data-couche="${i}" data-champ-couche="gammaSat" value="${echapper(c.gammaSat)}" aria-label="${t.champCouche('γsat', n)}" /></label>
     ${draine ? champ('phi', 'φ’<sub>k</sub> (°)', 'φ’k') + champ('c', 'c’<sub>k</sub> (kPa)', 'c’k') : champ('cu', 'c<sub>u,k</sub> (kPa)', 'c_u,k')}
   </fieldset>`;
 }
@@ -218,7 +224,7 @@ function blocRegion(g: RegionSaisie, i: number): string {
   const t = textes().page;
   const draine = g.drainage === 'draine';
   const champ = (cle: Exclude<ChampRegion, 'nom'>, libelle: string, aria: string): string =>
-    `<label><span>${libelle}</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="${cle}" value="${echapper(g[cle])}" aria-label="${t.champRegion(aria, n)}" /></label>`;
+    `<label><span${attributAide(`couche/${cle}`)}>${libelle}</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="${cle}" value="${echapper(g[cle])}" aria-label="${t.champRegion(aria, n)}" /></label>`;
   const contour = g.contour.map((p, j) => ligneDePointRegion(i, p, j)).join('');
   return `<fieldset>
     <legend>${t.region(n)}</legend>
@@ -228,8 +234,8 @@ function blocRegion(g: RegionSaisie, i: number): string {
       <button type="button" data-region="${i}" data-drainage="non_draine" aria-pressed="${!draine}">${t.nonDrainee}</button>
       <button type="button" data-action="retirer-region" data-region="${i}" aria-label="${t.retirerRegion(n)}">${t.retirer}</button>
     </div>
-    <label><span>γ (kN/m³)</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="gamma" value="${echapper(g.gamma)}" aria-label="${t.champRegion('γ', n)}" /></label>
-    <label><span>γ<sub>sat</sub> (kN/m³)</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="gammaSat" value="${echapper(g.gammaSat)}" aria-label="${t.champRegion('γsat', n)}" /></label>
+    <label><span${attributAide('couche/gamma')}>γ (kN/m³)</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="gamma" value="${echapper(g.gamma)}" aria-label="${t.champRegion('γ', n)}" /></label>
+    <label><span${attributAide('couche/gammaSat')}>γ<sub>sat</sub> (kN/m³)</span><input type="text" inputmode="decimal" data-region="${i}" data-champ-region="gammaSat" value="${echapper(g.gammaSat)}" aria-label="${t.champRegion('γsat', n)}" /></label>
     ${draine ? champ('phi', 'φ’<sub>k</sub> (°)', 'φ’k') + champ('c', 'c’<sub>k</sub> (kPa)', 'c’k') : champ('cu', 'c<sub>u,k</sub> (kPa)', 'c_u,k')}
     <table class="points">
       <thead><tr><th scope="col" class="n">x</th><th scope="col" class="n">y</th><th scope="col"><span class="clause">${t.retirer}</span></th></tr></thead>
@@ -247,13 +253,13 @@ function blocRenfort(g: RenfortSaisie, i: number): string {
   const t = textes().page;
   const aria = (libelle: string): string => libelle.replace(/<[^>]+>/g, '');
   const champ = (cle: Exclude<ChampRenfort, 'type' | 'sens'>): string =>
-    `<label><span>${t.libellesRenfort[cle]}</span><input type="text" inputmode="decimal" data-renfort="${i}" data-champ-renfort="${cle}" value="${echapper(g[cle])}" aria-label="${t.champRenfort(aria(t.libellesRenfort[cle]), n)}" /></label>`;
+    `<label><span${attributAide(`renfort/${cle}`)}>${t.libellesRenfort[cle]}</span><input type="text" inputmode="decimal" data-renfort="${i}" data-champ-renfort="${cle}" value="${echapper(g[cle])}" aria-label="${t.champRenfort(aria(t.libellesRenfort[cle]), n)}" /></label>`;
   const types = CHOIX_TYPE_RENFORT.map((v) => `<option value="${v}"${g.type === v ? ' selected' : ''}>${t.typesRenfort[v]}</option>`).join('');
   const sens = (v: 'droite' | 'gauche', libelle: string): string => `<option value="${v}"${g.sens === v ? ' selected' : ''}>${libelle}</option>`;
   return `<fieldset>
     <legend>${t.renfort(n)}</legend>
-    <label><span>${t.typeRenfort}</span><select data-renfort="${i}" data-champ-renfort="type" aria-label="${t.champRenfort(t.typeRenfort, n)}">${types}</select></label>
-    <label><span>${t.sensRenfort}</span><select data-renfort="${i}" data-champ-renfort="sens" aria-label="${t.champRenfort(t.sensRenfort, n)}">${sens('droite', t.sensDroite)}${sens('gauche', t.sensGauche)}</select></label>
+    <label><span${attributAide('renfort/type')}>${t.typeRenfort}</span><select data-renfort="${i}" data-champ-renfort="type" aria-label="${t.champRenfort(t.typeRenfort, n)}">${types}</select></label>
+    <label><span${attributAide('renfort/sens')}>${t.sensRenfort}</span><select data-renfort="${i}" data-champ-renfort="sens" aria-label="${t.champRenfort(t.sensRenfort, n)}">${sens('droite', t.sensDroite)}${sens('gauche', t.sensGauche)}</select></label>
     ${champ('x0')}${champ('y0')}${champ('L')}${champ('inclinaison')}${champ('Rt')}${champ('rpo')}
     ${g.type === 'tirant' ? champ('longueurLibre') : ''}
     ${g.type === 'geosynthetique' ? '' : champ('Rtete')}

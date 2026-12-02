@@ -60,19 +60,19 @@
               <summary>Talus type…</summary>
               <div>
                 <label>
-                  <span>Hauteur H (m)</span>
+                  <span data-aide="H">Hauteur H (m)</span>
                   <input type="text" inputmode="decimal" data-type="H" value="10" />
                 </label>
                 <label>
-                  <span>Pente n (horizontal pour 1 vertical)</span>
+                  <span data-aide="n">Pente n (horizontal pour 1 vertical)</span>
                   <input type="text" inputmode="decimal" data-type="n" value="1,5" />
                 </label>
                 <label>
-                  <span>Longueur de crête (m)</span>
+                  <span data-aide="crete">Longueur de crête (m)</span>
                   <input type="text" inputmode="decimal" data-type="crete" value="25" />
                 </label>
                 <label>
-                  <span>Longueur de pied (m)</span>
+                  <span data-aide="pied">Longueur de pied (m)</span>
                   <input type="text" inputmode="decimal" data-type="pied" value="25" />
                 </label>
                 <div class="boutons">
@@ -126,7 +126,7 @@
             <legend>Ligne piézométrique</legend>
             <label class="case">
               <input type="checkbox" data-champ="avecNappe" />
-              <span>Nappe à prendre en compte</span>
+              <span data-aide="avecNappe">Nappe à prendre en compte</span>
             </label>
             <div data-si-nappe>
               <table class="points">
@@ -143,7 +143,7 @@
                 <button type="button" data-action="ajouter-point-nappe">Ajouter un point</button>
               </div>
               <label>
-                <span>Cote de l’horizontale (m)</span>
+                <span data-aide="cote-horizontale">Cote de l’horizontale (m)</span>
                 <input type="text" inputmode="decimal" data-role="cote-horizontale" value="7" />
               </label>
               <div class="boutons">
@@ -161,10 +161,10 @@
             <table class="points">
               <thead>
                 <tr>
-                  <th scope="col" class="n">x début</th>
-                  <th scope="col" class="n">x fin</th>
-                  <th scope="col" class="n">q (kPa)</th>
-                  <th scope="col">Nature</th>
+                  <th scope="col" class="n" data-aide="bande/x0">x début</th>
+                  <th scope="col" class="n" data-aide="bande/x1">x fin</th>
+                  <th scope="col" class="n" data-aide="bande/q">q (kPa)</th>
+                  <th scope="col" data-aide="bande/nature">Nature</th>
                   <th scope="col"><span class="clause">Retirer</span></th>
                 </tr>
               </thead>
@@ -189,7 +189,7 @@
             </div>
             <div data-si-cercle="recherche">
               <label>
-                <span>Cote limite (m)</span>
+                <span data-aide="coteLimite">Cote limite (m)</span>
                 <input type="text" inputmode="decimal" data-champ="coteLimite" />
               </label>
               <p class="note">
@@ -198,33 +198,33 @@
             </div>
             <div data-si-cercle="impose">
               <label>
-                <span>Abscisse x<sub>c</sub> (m)</span>
+                <span data-aide="xc">Abscisse x<sub>c</sub> (m)</span>
                 <input type="text" inputmode="decimal" data-champ="xc" />
               </label>
               <label>
-                <span>Ordonnée y<sub>c</sub> (m)</span>
+                <span data-aide="yc">Ordonnée y<sub>c</sub> (m)</span>
                 <input type="text" inputmode="decimal" data-champ="yc" />
               </label>
               <label>
-                <span>Rayon R (m)</span>
+                <span data-aide="R">Rayon R (m)</span>
                 <input type="text" inputmode="decimal" data-champ="R" />
               </label>
             </div>
             <div data-si-cercle="entree-sortie">
               <label>
-                <span>Entrée, x de (m)</span>
+                <span data-aide="entreeDe">Entrée, x de (m)</span>
                 <input type="text" inputmode="decimal" data-champ="entreeDe" />
               </label>
               <label>
-                <span>Entrée, x à (m)</span>
+                <span data-aide="entreeA">Entrée, x à (m)</span>
                 <input type="text" inputmode="decimal" data-champ="entreeA" />
               </label>
               <label>
-                <span>Sortie, x de (m)</span>
+                <span data-aide="sortieDe">Sortie, x de (m)</span>
                 <input type="text" inputmode="decimal" data-champ="sortieDe" />
               </label>
               <label>
-                <span>Sortie, x à (m)</span>
+                <span data-aide="sortieA">Sortie, x à (m)</span>
                 <input type="text" inputmode="decimal" data-champ="sortieA" />
               </label>
               <p class="note">
@@ -234,23 +234,23 @@
             </div>
             <div data-si-cercle="blocs">
               <label>
-                <span>Entrée, x de (m)</span>
+                <span data-aide="entreeDe">Entrée, x de (m)</span>
                 <input type="text" inputmode="decimal" data-champ="entreeDe" />
               </label>
               <label>
-                <span>Entrée, x à (m)</span>
+                <span data-aide="entreeA">Entrée, x à (m)</span>
                 <input type="text" inputmode="decimal" data-champ="entreeA" />
               </label>
               <label>
-                <span>Sortie, x de (m)</span>
+                <span data-aide="sortieDe">Sortie, x de (m)</span>
                 <input type="text" inputmode="decimal" data-champ="sortieDe" />
               </label>
               <label>
-                <span>Sortie, x à (m)</span>
+                <span data-aide="sortieA">Sortie, x à (m)</span>
                 <input type="text" inputmode="decimal" data-champ="sortieA" />
               </label>
               <label>
-                <span>Nombre de segments</span>
+                <span data-aide="segments">Nombre de segments</span>
                 <select data-champ="segments">
                   <option value="2">2</option>
                   <option value="3">3</option>
@@ -280,7 +280,7 @@
               </p>
             </div>
             <label>
-              <span>Méthode des tranches</span>
+              <span data-aide="methode">Méthode des tranches</span>
               <select data-champ="methode">
                 <option value="bishop">Bishop simplifié</option>
                 <option value="spencer">Spencer</option>
@@ -294,7 +294,7 @@
               un facteur λ ; Janbu simplifié ne satisfait que l’équilibre des forces.
             </p>
             <label>
-              <span>Coefficient global requis F<sub>min</sub> (facultatif)</span>
+              <span data-aide="Fmin">Coefficient global requis F<sub>min</sub> (facultatif)</span>
               <input type="text" inputmode="decimal" data-champ="Fmin" placeholder="1,5" />
             </label>
             <p class="note">
@@ -306,28 +306,28 @@
             </p>
             <label class="case">
               <input type="checkbox" data-champ="hauteurCritique" />
-              <span>Hauteur critique (talus semblables)</span>
+              <span data-aide="hauteurCritique">Hauteur critique (talus semblables)</span>
             </label>
             <p class="note">
               F caractéristique égal à F<sub>min</sub>, ou à 1 sans seuil ; toute la coupe est agrandie ou réduite autour du pied. Calcul plus long.
             </p>
             <label class="case">
               <input type="checkbox" data-champ="planActif" />
-              <span>Glissement plan</span>
+              <span data-aide="planActif">Glissement plan</span>
             </label>
             <label>
-              <span>Abscisse du départ du plan (m)</span>
+              <span data-aide="planDepart">Abscisse du départ du plan (m)</span>
               <input type="text" inputmode="decimal" data-champ="planDepart" />
             </label>
             <label>
-              <span>Inclinaison du plan (°)</span>
+              <span data-aide="planBeta">Inclinaison du plan (°)</span>
               <input type="text" inputmode="decimal" data-champ="planBeta" placeholder="vide : plan critique" />
             </label>
             <p class="note">
               Vide : recherche du plan le plus défavorable pour chaque combinaison.
             </p>
             <label>
-              <span>Cote de l’eau libre devant le talus (m)</span>
+              <span data-aide="eauLibre">Cote de l’eau libre devant le talus (m)</span>
               <input type="text" inputmode="decimal" data-champ="eauLibre" />
             </label>
             <p class="note">
@@ -345,7 +345,7 @@
             <p class="avertissement" data-role="bandeau-annexe" hidden></p>
             <div data-groupe="1re">
               <label>
-                <span>Coefficients</span>
+                <span data-aide="profilNormatif">Coefficients</span>
                 <select data-champ="profilNormatif">
                   <option value="recommande">Valeurs recommandées</option>
                   <option value="anb2022">NBN EN 1997-1 ANB:2022</option>
@@ -354,7 +354,7 @@
               </label>
               <div data-si-profil="anb2022">
                 <label>
-                  <span>Risque</span>
+                  <span data-aide="risque">Risque</span>
                   <select data-champ="risque">
                     <option value="faible">Faible</option>
                     <option value="normal">Normal</option>
@@ -363,7 +363,7 @@
                 </label>
               </div>
               <label>
-                <span>Approche de calcul</span>
+                <span data-aide="approche1">Approche de calcul</span>
                 <select data-champ="approche1">
                   <option value="DA1">DA1 (combinaisons 1 et 2)</option>
                   <option value="DA2">DA2</option>
@@ -377,7 +377,7 @@
             </div>
             <div data-groupe="2e">
               <label>
-                <span>Classe de conséquences</span>
+                <span data-aide="consequences">Classe de conséquences</span>
                 <select data-champ="consequences">
                   <option value="CC1">CC1</option>
                   <option value="CC2">CC2</option>
